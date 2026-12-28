@@ -146,3 +146,30 @@ fn active_process() -> Result<()> {
         .into_owned()])?);
     Ok(())
 }
+
+#[cfg(windows)]
+#[test]
+fn locked_file() -> Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let tmp = tempfile::tempdir()?;
+    let file = tmp.path().join("locked");
+    fs::write(&file, "keep")?;
+    let inv = scan(tmp.path(), |_| {})?;
+    let _lock = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&file)?;
+    assert!(delete(tmp.path(), &file, inv.files[0].1).is_err());
+    assert!(file.exists());
+    Ok(())
+}
+#[test]
+fn failed_save_preserves_previous() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let path = tmp.path().join(CUSTOM);
+    fs::create_dir_all(&path)?;
+    fs::write(path.join("sentinel"), "original")?;
+    assert!(save(tmp.path(), &[]).is_err());
+    assert_eq!(fs::read_to_string(path.join("sentinel"))?, "original");
+    Ok(())
+}

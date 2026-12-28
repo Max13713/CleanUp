@@ -30,6 +30,9 @@ impl Logs {
             } else {
                 format!("{stamp}_{n:03}")
             };
+            if dir.join(format!("history_{id}.log")).try_exists()? {
+                continue;
+            }
             let create = |kind: &str| File::create_new(dir.join(format!("{kind}_{id}.log")));
             let detail = match create("cleanup") {
                 Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,

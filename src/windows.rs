@@ -54,12 +54,19 @@ pub fn resolve(all: &mut [Target], base: &Path) -> Result<()> {
         if !p.is_absolute() || s.starts_with("\\\\") || overlap(&p, base) {
             return Err(invalid("Destino não local ou sobreposto ao CleanUp"));
         }
+        // Reject redirected network folders even for the official roots.
+        if s.as_bytes().get(1..3) != Some(b":\\") {
+            return Err(invalid("Unidade inválida"));
+        }
         if i >= 16 {
             check_path(&s)?;
-            let drive: Vec<u16> = s[..3].encode_utf16().chain([0]).collect();
-            if unsafe { GetDriveTypeW(drive.as_ptr()) } != 3 {
-                return Err(invalid("Use uma unidade local fixa"));
-            }
+        }
+
+        let drive: Vec<u16> = s[..3].encode_utf16().chain([0]).collect();
+        if unsafe { GetDriveTypeW(drive.as_ptr()) } != 3 {
+            return Err(invalid("Use uma unidade local fixa"));
+        }
+        if i >= 16 {
             for id in [
                 FOLDERID_Windows,
                 FOLDERID_ProgramFiles,
@@ -151,8 +158,11 @@ fn open(path: &Path, delete: bool) -> Result<File> {
         .collect();
     if n == 0
         || n >= buf.len()
-        || !String::from_utf16_lossy(&buf[..n])
-            .eq_ignore_ascii_case(&String::from_utf16_lossy(&expected))
+        || !String::from_utf16(&buf[..n])
+            .map_err(|_| invalid("Nome ambíguo"))?
+            .eq_ignore_ascii_case(
+                &String::from_utf16(&expected).map_err(|_| invalid("Nome ambíguo"))?,
+            )
     {
         return Err(invalid("Caminho redirecionado ou ambíguo"));
     }
