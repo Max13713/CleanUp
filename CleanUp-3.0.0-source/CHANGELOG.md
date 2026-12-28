@@ -1,0 +1,10 @@
+# Histórico
+
+## 3.0.0 — em validação
+- Migração para Rust com console nativo Windows x64 e progresso por destino e arquivo.
+- Cadastro, edição, remoção e validação de caminhos locais personalizados, com confirmação adicional.
+- Verificação da identidade e exclusão por handle. Proteções contra links, destinos sobrepostos e programas abertos.
+- Testes com dados isolados e preservação da versão anterior em legacy/2.3.1.
+
+## 2.3.1
+- Versão PowerShell com inicializador BAT, 16 destinos, inventário, confirmação e dois logs por execução.

@@ -1,0 +1,23 @@
+lista de caminhos
+
+C:\Windows\Temp
+C:\Users\Paulo\AppData\Local\Temp
+C:\Users\Paulo\AppData\Roaming\discord\Cache
+C:\Users\Paulo\AppData\Roaming\discord\Code Cache
+C:\Users\Paulo\AppData\Roaming\discord\GPUCache
+C:\Users\Paulo\AppData\Local\NVIDIA\DXCache
+C:\Users\Paulo\AppData\Local\Google\Chrome\User Data\Default\Code Cache
+C:\Users\Paulo\AppData\Local\Google\Chrome\User Data\Default\Cache
+C:\Users\Paulo\AppData\Local\Google\Chrome\User Data\Default\GPUCache
+C:\Users\Paulo\AppData\Local\Google\Chrome\User Data\Default\Service Worker\CacheStorage
+C:\Users\Paulo\AppData\Local\Google\Chrome\User Data\Default\DawnGraphiteCache
+C:\Users\Paulo\AppData\Local\Google\Chrome\User Data\ShaderCache
+C:\Users\Paulo\AppData\Local\Google\Chrome\User Data\Crashpad
+C:\Users\Paulo\.cache
+C:\Users\Paulo\.gradle\caches
+C:\Users\Paulo\.gradle\daemon
+C:\Users\Paulo\AppData\Local\CrashDumps
+C:\Users\Paulo\AppData\Local\D3DSCache
+C:\Users\Paulo\AppData\Local\Microsoft\Windows\INetCache
+C:\Users\Paulo\AppData\Roaming\Code\Cache
+C:\Users\Paulo\AppData\Local\Steam\htmlcache
