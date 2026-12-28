@@ -5,4 +5,6 @@ pub mod logger;
 pub mod windows;
 pub type Result<T> = std::io::Result<T>;
 pub use std::io::Error;
-pub fn invalid(msg: &str) -> Error { Error::other(msg.to_owned()) }
+pub fn invalid(msg: &str) -> Error {
+    Error::other(msg.to_owned())
+}
