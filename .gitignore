@@ -1,0 +1,9 @@
+# Logs
+logs/
+*.log
+
+# Backups
+folders_backup.txt
+
+# Rust (para a futura versão 3.0)
+target/
