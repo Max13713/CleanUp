@@ -283,7 +283,7 @@ impl eframe::App for App {
                                 && !self.maintaining(),
                             Button::new("")
                                 .frame(false)
-                                .corner_radius(9)
+                                .corner_radius(theme::CONTROL)
                                 .min_size(vec2(ui.available_width(), 38.)),
                         )
                         .on_hover_text(*title);
@@ -305,10 +305,10 @@ impl eframe::App for App {
                         } else {
                             ui.visuals().widgets.hovered.bg_fill
                         };
-                        ui.painter().rect_filled(response.rect, 11., fill);
+                        ui.painter().rect_filled(response.rect, theme::PANEL, fill);
                         ui.painter().rect_stroke(
                             response.rect,
-                            11.,
+                            theme::PANEL,
                             Stroke::new(
                                 1_f32,
                                 if response.has_focus() {
@@ -415,7 +415,7 @@ fn card(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
     Frame::new()
         .fill(ui.visuals().faint_bg_color)
         .stroke(ui.visuals().window_stroke)
-        .corner_radius(10)
+        .corner_radius(theme::PANEL)
         .inner_margin(18)
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
@@ -430,7 +430,7 @@ fn primary(ui: &mut Ui, label: &str) -> bool {
                 .strong(),
         )
         .fill(ui.visuals().selection.bg_fill)
-        .corner_radius(9),
+        .corner_radius(theme::CONTROL),
     )
     .clicked()
 }

@@ -29,7 +29,7 @@ pub(super) fn switch(ui: &mut Ui, b: &mut bool, label: &str) {
         Rgba::from(Color32::from_gray(115))..=Rgba::from(ui.visuals().selection.bg_fill),
         t,
     ));
-    ui.painter().rect_filled(rect, 14., fill);
+    ui.painter().rect_filled(rect, theme::pill(rect), fill);
     ui.painter().circle_filled(
         pos2(
             rect.left() + 12. + (rect.width() - 24.) * t,
@@ -41,7 +41,7 @@ pub(super) fn switch(ui: &mut Ui, b: &mut bool, label: &str) {
     if r.has_focus() || r.hovered() {
         ui.painter().rect_stroke(
             rect.expand(2.),
-            14.,
+            theme::pill(rect.expand(2.)),
             Stroke::new(1_f32, ui.visuals().text_color()),
             StrokeKind::Outside,
         );
@@ -51,7 +51,7 @@ pub(super) fn row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mu
     let response = Frame::new()
         .fill(ui.visuals().faint_bg_color)
         .inner_margin(14)
-        .corner_radius(9)
+        .corner_radius(theme::PANEL)
         .stroke(ui.visuals().window_stroke)
         .show(ui, |ui| {
             let width = ui.available_width();
@@ -83,7 +83,7 @@ pub(super) fn row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mu
     if response.contains_pointer() && ui.is_enabled() {
         ui.painter().rect_stroke(
             response.rect,
-            9.,
+            theme::PANEL,
             Stroke::new(1_f32, ui.visuals().selection.bg_fill),
             StrokeKind::Inside,
         );
@@ -145,7 +145,7 @@ impl App {
                         })
                         .selected(this.category == i)
                         .frame(this.category == i)
-                        .corner_radius(12),
+                        .corner_radius(theme::PANEL),
                     )
                     .clicked()
                 {

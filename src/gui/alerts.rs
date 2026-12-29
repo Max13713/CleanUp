@@ -196,7 +196,7 @@ impl App {
                 ui.set_opacity(t);
                 Frame::popup(ui.style())
                     .inner_margin(20)
-                    .corner_radius(16)
+                    .corner_radius(theme::POPUP)
                     .show(ui, |ui| {
                         ui.set_width(480_f32.min(ctx.screen_rect().width() - 80.));
                         ui.horizontal(|ui| {

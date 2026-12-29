@@ -135,6 +135,7 @@ impl App {
                 if n > 0 {
                     ui.add(
                         ProgressBar::new(i as f32 / n as f32)
+                            .corner_radius(theme::SMALL)
                             .text(format!("Destino {} de {n}", i + 1)),
                     );
                 }
@@ -148,6 +149,7 @@ impl App {
                 } else {
                     ui.add(
                         ProgressBar::new(j.saturating_sub(1) as f32 / m as f32)
+                            .corner_radius(theme::SMALL)
                             .text(format!("Processando {j} de {m}")),
                     );
                 }
