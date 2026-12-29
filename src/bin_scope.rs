@@ -5,7 +5,7 @@ pub const LABEL: &str = "Lixeira • C: • usuário atual";
 pub struct Snapshot {
     pub items: usize,
     pub bytes: u64,
-    volume: u32,
+    pub(crate) volume: u32,
 }
 #[cfg(windows)]
 use windows_sys::Win32::{Storage::FileSystem::*, UI::Shell::*};

@@ -131,9 +131,10 @@ pub fn official(text: &str) -> Result<Vec<Target>> {
     lines(text).map(parse).collect()
 }
 pub fn load(base: &Path) -> Result<Vec<Target>> {
-    let mut all = official(&fs::read_to_string(
-        base.join("config").join("folders.txt"),
-    )?)?;
+    let path = base.join("config").join("folders.txt");
+    let mut all = fs::read_to_string(&path)
+        .and_then(|text| official(&text))
+        .map_err(|e| crate::logger::diagnostic("Leitura", "Destinos oficiais", &path, e))?;
     let file = base.join("config").join(CUSTOM);
     if file.try_exists()? {
         for l in lines(

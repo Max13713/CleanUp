@@ -106,6 +106,20 @@ pub struct Job {
     pub hidden: bool,
     pub stop: AtomicBool,
 }
+use crate::bin_scope::Snapshot;
+struct Checks {
+    running: fn(&[String]) -> Result<bool>,
+    query: fn() -> Result<Snapshot>,
+    apply: fn(Snapshot, &Job) -> Result<()>,
+}
+#[cfg(test)]
+fn isolated(query: fn() -> Result<Snapshot>) -> Checks {
+    Checks {
+        running: |_| Ok(false),
+        query,
+        apply: |_, _| panic!("Shell destrutivo proibido nos testes"),
+    }
+}
 impl Job {
     fn validate_inputs(
         &self,
@@ -155,12 +169,30 @@ impl Job {
         self.stop.load(Ordering::Acquire)
     }
     pub fn run(&self, base: &Path, expected: &[Target], send: impl Fn(Event)) -> Result<Outcome> {
+        self.run_checked(
+            base,
+            expected,
+            send,
+            Checks {
+                running: busy,
+                query: crate::bin_scope::query,
+                apply: |snapshot, job| crate::bin_scope::apply(snapshot, || job.cancelled()),
+            },
+        )
+    }
+    fn run_checked(
+        &self,
+        base: &Path,
+        expected: &[Target],
+        send: impl Fn(Event),
+        checks: Checks,
+    ) -> Result<Outcome> {
         let mut logs = Logs::new(&base.join("logs"), self.mode.label())?;
         let mut stats = Stats::default();
         let result = self
             .validate_inputs(base, expected, "Validação inicial")
             .and_then(|all| {
-                self.execute(&all, &mut logs, &mut stats, send, busy, || {
+                self.execute(&all, &mut logs, &mut stats, send, checks, || {
                     self.validate_inputs(base, &all, "Revalidação após confirmação")
                         .map(|_| ())
                 })
@@ -195,7 +227,7 @@ impl Job {
         logs: &mut Logs,
         s: &mut Stats,
         send: impl Fn(Event),
-        mut running: impl FnMut(&[String]) -> Result<bool>,
+        checks: Checks,
         validate: impl FnOnce() -> Result<()>,
     ) -> Result<&'static str> {
         let selected: Vec<_> = all
@@ -221,7 +253,7 @@ impl Job {
             };
             let progress = |n| send(Event::Progress(row.path.clone(), i, selected.len(), n, 0));
             progress(0);
-            if running(&t.processes)
+            if (checks.running)(&t.processes)
                 .map_err(|e| diagnostic("Verificação de processos", &t.name, &t.path, e))?
             {
                 s.ignored += 1;
@@ -322,7 +354,7 @@ impl Job {
         use crate::bin_scope;
         let mut bin = None;
         if recycle {
-            match bin_scope::query() {
+            match (checks.query)() {
                 Ok(snapshot) => {
                     s.bin = format!(
                         "{} • {} itens • {}",
@@ -374,7 +406,7 @@ impl Job {
                 if self.cancelled() {
                     return Ok("Cancelada");
                 }
-                if running(&t.processes)
+                if (checks.running)(&t.processes)
                     .map_err(|e| diagnostic("Verificação de processos", &t.name, &t.path, e))?
                 {
                     s.ignored += 1;
@@ -427,7 +459,7 @@ impl Job {
             if self.cancelled() {
                 return Ok("Cancelada");
             }
-            match bin_scope::apply(snapshot, || self.cancelled()) {
+            match (checks.apply)(snapshot, self) {
                 Ok(()) => s.bin.push_str(" • esvaziada, espaço liberado não medido"),
                 Err(e) => {
                     s.errors += 1;
@@ -472,7 +504,10 @@ mod tests {
                 &mut logs,
                 &mut s,
                 |ev| assert!(!matches!(ev, Event::Review(..))),
-                |p| Ok(p.iter().any(|x| x == "Discord")),
+                Checks {
+                    running: |p| Ok(p.iter().any(|x| x == "Discord")),
+                    ..isolated(|| panic!())
+                },
                 || Ok(()),
             )?;
             assert_eq!((s.found, s.ignored, s.deleted), (expected, 3, 0));
@@ -489,7 +524,7 @@ mod tests {
                 Event::Progress(_, _, _, _, 1) => job.stop.store(true, Ordering::Release),
                 _ => (),
             },
-            |_| Ok(false),
+            isolated(|| panic!()),
             || Ok(()),
         )?;
         assert_eq!((stats.found, stats.deleted), (15, 0));
@@ -532,7 +567,7 @@ mod tests {
                     Event::Progress(_, _, _, 2, 3) => job.stop.store(true, Ordering::Release),
                     _ => (),
                 },
-                |_| Ok(false),
+                isolated(|| panic!()),
                 || Ok(()),
             )?;
             assert_eq!(status, "Cancelada");
@@ -638,4 +673,190 @@ fn malformed_selection_fails_before_inventory_and_logs_context() -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod simulations {
+    use super::*;
+    use std::fs;
+    fn filled() -> Result<Snapshot> {
+        Ok(Snapshot {
+            items: 3,
+            bytes: 4096,
+            volume: 17,
+        })
+    }
+    fn no_review(event: Event) {
+        assert!(!matches!(event, Event::Review(..)))
+    }
+    fn job() -> Job {
+        Job {
+            mode: Mode {
+                advanced: true,
+                clean: false,
+            },
+            disabled: BTreeSet::new(),
+            recycle: true,
+            hidden: false,
+            stop: false.into(),
+        }
+    }
+    #[test]
+    fn recycle_only_persisted_selection() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let base = dir.path();
+        let config = base.join("config");
+        fs::create_dir(&config)?;
+        fs::write(config.join("folders.txt"), ORIGINAL)?;
+        let all = read_targets(base)?;
+        let mut task = job();
+        task.disabled = all.iter().map(|t| t.raw.clone()).collect();
+        fs::write(
+            config.join("selection.json"),
+            serde_json::to_vec(&task.disabled)?,
+        )?;
+        for query in [
+            filled as fn() -> Result<Snapshot>,
+            || {
+                Ok(Snapshot {
+                    items: 0,
+                    bytes: 0,
+                    volume: 17,
+                })
+            },
+            || Err(std::io::Error::from_raw_os_error(5)),
+        ] {
+            let outcome = task.run_checked(base, &all, no_review, isolated(query))?;
+            assert_eq!(
+                (
+                    outcome.stats.found,
+                    outcome.stats.deleted,
+                    outcome.stats.freed
+                ),
+                (0, 0, 0)
+            );
+            let expected = match query() {
+                Ok(s) if s.items == 0 => "0 itens",
+                Ok(_) => "3 itens",
+                Err(_) => "Código: 5",
+            };
+            assert_eq!(outcome.stats.errors, usize::from(query().is_err()));
+            assert_eq!(outcome.status.contains("com falhas"), query().is_err());
+            for kind in ["cleanup", "history"] {
+                let text = fs::read_to_string(
+                    base.join("logs").join(format!("{kind}_{}.log", outcome.id)),
+                )?;
+                assert!(
+                    text.contains(expected)
+                        && text.contains("Lixeira")
+                        && text.contains(&outcome.status)
+                );
+            }
+        }
+        assert_eq!(base.join("logs").read_dir()?.count(), 6);
+        task.stop.store(true, Ordering::Release);
+        let result = task.run_checked(base, &all, no_review, isolated(|| panic!()))?;
+        assert_eq!(result.status, "Cancelada");
+        Ok(())
+    }
+    #[test]
+    fn common_alone_normal_advanced_and_mixed() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut common = official(ORIGINAL)?.remove(0);
+        common.path = dir.path().join("ficticio");
+        fs::create_dir(&common.path)?;
+        let sample = common.path.join("sample");
+        let mut task = job();
+        for (advanced, recycle) in [(false, true), (false, false), (true, false), (true, true)] {
+            task.mode.advanced = advanced;
+            task.recycle = recycle;
+            fs::write(&sample, "abc")?;
+            let mut stats = Stats::default();
+            let mut logs = Logs::new(&dir.path().join("logs"), task.mode.label())?;
+            let checks = if advanced && recycle {
+                isolated(filled)
+            } else {
+                isolated(|| panic!())
+            };
+            let status = task.execute(
+                std::slice::from_ref(&common),
+                &mut logs,
+                &mut stats,
+                no_review,
+                checks,
+                || panic!(),
+            )?;
+            assert_eq!(status, "Simulação concluída");
+            assert_eq!((stats.found, stats.bytes, stats.deleted), (1, 3, 0));
+            assert_eq!(stats.bin.contains("3 itens"), advanced && recycle);
+            assert_eq!(fs::read_to_string(&sample)?, "abc");
+        }
+        Ok(())
+    }
+    #[test]
+    fn empty_folder_is_not_an_interruption() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut common = official(ORIGINAL)?.remove(0);
+        common.path = dir.path().join("empty");
+        fs::create_dir(&common.path)?;
+        let mut task = job();
+        task.recycle = false;
+        let mut stats = Stats::default();
+        let mut logs = Logs::new(&dir.path().join("logs"), task.mode.label())?;
+        let status = task.execute(
+            &[common],
+            &mut logs,
+            &mut stats,
+            |e| {
+                if let Event::Row(row) = e {
+                    assert_eq!(row.status, "Pasta sem arquivos analisáveis")
+                }
+            },
+            isolated(|| panic!()),
+            || panic!(),
+        )?;
+        assert_eq!(status, "Simulação concluída");
+        assert_eq!(stats.errors, 0);
+        Ok(())
+    }
+    #[test]
+    fn recycle_review_requires_specific_consent() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut task = job();
+        task.mode.clean = true;
+        for accepted in [false, true] {
+            let mut stats = Stats::default();
+            let mut logs = Logs::new(&dir.path().join("logs"), task.mode.label())?;
+            let mut checks = isolated(filled);
+            if accepted {
+                checks.apply = |s, _| {
+                    assert_eq!(s, filled()?);
+                    Ok(())
+                };
+            }
+            let status = task.execute(
+                &[],
+                &mut logs,
+                &mut stats,
+                |e| {
+                    if let Event::Review(_, paths, tx) = e {
+                        assert_eq!(paths, [crate::bin_scope::LABEL]);
+                        tx.send(if accepted { paths } else { vec![] }).unwrap()
+                    }
+                },
+                checks,
+                || Ok(()),
+            )?;
+            assert_eq!(
+                status,
+                if accepted {
+                    "Limpeza concluída"
+                } else {
+                    "Cancelada"
+                }
+            );
+            assert_eq!(stats.bin.contains("esvaziada"), accepted);
+        }
+        Ok(())
+    }
 }
