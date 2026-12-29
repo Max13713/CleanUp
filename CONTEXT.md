@@ -29,3 +29,9 @@ A branch develop/3.2 parte de f9dc7d4 em develop/3.1. Mantivemos egui/eframe e o
 O ícone vem do original fornecido pelo responsável. Os materiais nativos dependem da composição do Windows e usam fundo sólido como alternativa. Histórico fica em Configurações. A retenção opcional trata somente pares completos, revalidados por identidade e bloqueados antes da remoção. Meses seguem o calendário local. Não há serviço de limpeza.
 
 A verificação de versões consulta o GitHub com consentimento e não executa downloads de instaladores. Os testes locais e a compilação cruzada não substituem a validação nativa de NTFS, bandeja, inicialização, DPI e transparência.
+
+## 3.3.0 em validação
+
+Base fdbdaf3 em develop/3.2. Mantivemos o motor Rust, eframe e glow. A 3.2 desenhava preenchimento com opacidade sobre a base e aplicava tintura ou Mica. A 3.3 usa clear transparente, base sem preenchimento no vidro e verifica o retorno de DwmSetWindowAttribute com DWMSBT_TRANSIENTWINDOW. O efeito depende da composição do Windows. A API não oferece raio variável. DirectComposition com renderização própria exigiria novo backend e validação de mistura alfa, foco, DPI e desempenho. Não simulamos vidro com imagens.
+
+A Lixeira usa SHQueryRecycleBinW e SHEmptyRecycleBinW em C: sob o usuário atual. As consultas são agregadas e não garantem identidade individual. Manter desligada durante testes nativos. Caminhos e Histórico compartilham filtros temporários e mantêm dados independentes da central da sessão. O formato anterior de seleção e os pares de logs continuam válidos. O README registra a conversão de escala e material.

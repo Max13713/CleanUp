@@ -18,3 +18,8 @@
 - Na GUI, use uma revisão por inventário sem exigir SIM, CADASTRAR ou redigitação de caminhos. Não reutilize autorizações.
 - Preserve retenção, início com Windows, bandeja e consultas automáticas como opções desativadas de fábrica. Teste pares incompletos, bloqueados, links e limites de calendário em diretórios temporários.
 - Registre capturas separadamente dos fontes. Valide temas, controles, bandeja, DPI e comportamento de fechamento em Windows antes de classificar a versão como estável.
+
+## Continuidade da 3.3
+- Preserve a Lixeira como fluxo separado em src/bin_scope.rs, desligado ao abrir e exclusivo do modo avançado. Use apenas mocks nos testes. Nunca enumere ou apague diretamente a pasta protegida.
+- A seleção, o escopo e o inventário devem ser revalidados. Filtros em Configurações não mudam a seleção. A central de avisos não remove registros.
+- Preserve a composição nativa sem capturar tela. Não exponha ajuste de desfoque sem comprovar o efeito. Confira os comandos do README e mantenha as referências privadas fora do Git.

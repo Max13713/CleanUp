@@ -1,4 +1,11 @@
 # Histórico
+## 3.3.0 — em validação
+- Novo ícone multirresolução, barra lateral animada, escalas predefinidas e integração DWM com fallback sólido.
+- Lixeira opcional para C: com autorização específica e consulta agregada. Revalidação da seleção de pastas.
+- Caminhos em Configurações, filtros combinados e calendário com intervalo inclusivo.
+- Central de notificações e diálogo animado de resultado. Detalhes por destino disponíveis nos logs.
+- Desfoque contínuo e validação nativa no Windows pendentes.
+
 ## 3.2.0 — em validação
 - Base de desenvolvimento derivada da 3.1.
 - Documentação de operação, privacidade, migração, retenção e validação Windows.
