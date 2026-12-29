@@ -318,7 +318,7 @@ impl App {
                 }
             }
             _ => {
-                ui.label("CleanUp 3.2.0 em validação");
+                self.updates.page(ui, s);
             }
         }
     }

@@ -1,6 +1,7 @@
 # Histórico
 ## 3.2.0 — em validação
 - Base de desenvolvimento derivada da 3.1.
+- Consulta opcional de versões estáveis e de pré-lançamento pelo GitHub.
 - Avisos de conclusão opcionais sem deslocar a interface.
 - Progresso e resultados estruturados, cancelamento seguro e listagem opcional de ocultos.
 - Retenção opcional por calendário e remoção confirmada de pares verificados.

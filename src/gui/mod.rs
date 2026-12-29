@@ -3,6 +3,7 @@ mod desktop;
 mod records;
 mod settings;
 mod titlebar;
+mod updates;
 use crate::services::*;
 use cleanup::{Result, config::*, engine::*, logger::size};
 use eframe::egui::*;
@@ -93,6 +94,7 @@ pub struct App {
     records: Vec<Record>,
     drives: Vec<(String, u64, u64)>,
     rows: Vec<Row>,
+    updates: updates::Check,
     toast: Option<(Instant, String)>,
     outcome: Option<Outcome>,
     work: Option<cleaning::Work>,
@@ -155,6 +157,7 @@ impl App {
             records,
             drives: drives(),
             rows: vec![],
+            updates: Default::default(),
             toast: None,
             outcome: None,
             work: None,
@@ -229,6 +232,7 @@ impl eframe::App for App {
         self.desktop_tick(ctx);
         let bg = self.theme(ctx, frame);
         self.poll(ctx);
+        self.updates.tick(ctx, &self.settings);
         self.maintenance(ctx);
         titlebar::show(ctx);
         let compact = self.page == 4 || self.settings.compact || ctx.screen_rect().width() < 970.;
@@ -387,7 +391,7 @@ impl App {
         ui.heading("CleanUp 3.2.0");
         ui.label("Utilitário portátil para Windows x64 • Rust • Licença MIT");
         ui.label("Desenvolvido por Max. Interface com egui e eframe. Em validação nativa.");
-        ui.label("Execução manual e local. Nenhum dado é enviado.");
+        ui.label("Execução manual e local. A consulta opcional de versões acessa o GitHub.");
         for name in ["README.md", "CHANGELOG.md", "LICENSE"] {
             if ui.button(name).clicked()
                 && let Err(e) = open(&self.base.join(name))
