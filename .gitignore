@@ -16,3 +16,5 @@ folders_backup.txt
 # Editores
 .vscode/
 .idea/
+/config/settings.json
+/config/selection.json
