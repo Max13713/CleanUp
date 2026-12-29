@@ -1,8 +1,8 @@
 use super::*;
 fn metric(ui: &mut Ui, title: &str, value: String) {
     card(ui, |ui| {
-        ui.weak(title);
-        ui.label(RichText::new(value).size(18.).strong());
+        ui.label(RichText::new(title).size(13.));
+        ui.label(RichText::new(value).size(22.).strong());
     })
 }
 fn short(n: u64) -> String {
@@ -13,9 +13,9 @@ impl App {
         let accent = ui.visuals().selection.bg_fill;
         ui.columns(2,|c|{
 card(&mut c[0],|ui|{
-ui.horizontal(|ui|{
+ui.horizontal_wrapped(|ui|{
 ui.strong("Armazenamento");
-for (i,(name,_,_)) in self.drives.iter().enumerate(){if ui.selectable_value(&mut self.settings.drive,i,name).changed(){let _=write(&self.base,"settings.json",&self.settings);}}
+for (i,(name,_,_)) in self.drives.iter().enumerate(){if ui.selectable_value(&mut self.settings.drive,i,name).changed(){if let Err(e)=write(&self.base,"settings.json",&self.settings){self.message=e.to_string()}}}
 });
 if let Some((_,cap,free))=self.drives.get(self.settings.drive).or(self.drives.first()){
 let used=cap.saturating_sub(*free);
@@ -23,7 +23,7 @@ let fraction=used as f32/ *cap as f32;
 let(rect,_)=ui.allocate_exact_size(vec2(ui.available_width(),160.),Sense::hover());
 let center=rect.center();
 let painter=ui.painter();
-painter.circle_stroke(center,63.,Stroke::new(13_f32,ui.visuals().widgets.inactive.bg_fill));
+painter.circle_stroke(center,63.,Stroke::new(13_f32,ui.visuals().window_stroke.color));
 let points=(0..=120).map(|i|center+Vec2::angled(std::f32::consts::TAU*(fraction*i as f32/120.-0.25))*63.).collect();
 painter.add(Shape::line(points,Stroke::new(13_f32,accent)));
 painter.text(center,Align2::CENTER_CENTER,format!("{:.1}%",100.*fraction),FontId::proportional(26.),ui.visuals().text_color());
@@ -31,14 +31,14 @@ ui.label(format!("{} usados de {} • {} livres",short(used),short(*cap),short(*
 }else{ui.label("Nenhuma unidade local disponível.");}
 });
 card(&mut c[1],|ui|{
-ui.strong("Potencial recuperável");
+ui.set_min_height(228.);ui.strong("Potencial recuperável");ui.add_space(16.);
 let last=self.records.iter().find(|r|r.status.to_lowercase().starts_with("simula"));
 if let Some(r)=last{
 ui.label(RichText::new(short(r.bytes)).size(33.).strong().color(accent));
 ui.label(format!("{} arquivos • {}",r.found,r.id));ui.label(&r.mode);
-}else{ui.heading("Sem simulação concluída");}
-ui.weak("Estimativa da última simulação, em todas as unidades. Pode mudar após uma limpeza.");
-if ui.add_enabled(!self.blocked,Button::new("Iniciar análise normal")).clicked(){self.start(ui.ctx(),Mode::default())}
+}else{logo(ui,52.);ui.heading("Pronto para analisar");}
+ui.label("A simulação analisa os destinos ativos em todas as unidades e preserva seus arquivos.");
+ui.add_enabled_ui(!self.blocked,|ui|{if primary(ui,"Iniciar análise"){self.start(ui.ctx(),Mode::default())}});
 });
 });
         ui.columns(3, |c| {
@@ -96,7 +96,15 @@ if ui.add_enabled(!self.blocked,Button::new("Iniciar análise normal")).clicked(
                 ));
             }
         });
-        ui.strong("Operações recentes");
+        ui.horizontal(|ui| {
+            ui.strong("Operações recentes");
+            ui.weak("Totais dos registros disponíveis");
+        });
+        if self.records.is_empty() {
+            card(ui, |ui| {
+                ui.label("Seu histórico aparecerá aqui após a primeira operação.");
+            });
+        }
         for r in self.records.iter().take(4) {
             ui.label(format!(
                 "{}    {}    {}    {}",
@@ -108,6 +116,9 @@ if ui.add_enabled(!self.blocked,Button::new("Iniciar análise normal")).clicked(
         }
     }
     pub(super) fn preferences(&mut self, ui: &mut Ui) {
+        if ui.button("Histórico").clicked() {
+            self.page = 3
+        }
         let s = &mut self.settings;
         let old = serde_json::to_string(s).ok();
         card(ui, |ui| {

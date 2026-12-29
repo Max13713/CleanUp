@@ -212,16 +212,16 @@ impl eframe::App for App {
         let bg = self.theme(ctx, frame);
         self.poll(ctx);
         titlebar::show(ctx);
-        let compact = self.settings.compact;
+        let compact = self.settings.compact || ctx.screen_rect().width() < 970.;
         SidePanel::left("nav")
             .exact_width(if compact { 68. } else { 218. })
             .resizable(false)
             .show(ctx, |ui| {
-                ui.add_space(21.);
+                ui.add_space(8.);
                 if ui
                     .button(
-                        RichText::new(if compact { "☰" } else { "☰    CleanUp" })
-                            .size(21.)
+                        RichText::new(if compact { "☰" } else { "☰    Navegação" })
+                            .size(15.)
                             .strong(),
                     )
                     .on_hover_text("Recolher ou expandir")
@@ -230,15 +230,22 @@ impl eframe::App for App {
                     self.settings.compact = !compact;
                     self.persist()
                 }
-                ui.add_space(30.);
+                ui.add_space(10.);
                 for (i, title) in NAV.iter().enumerate() {
+                    if i == 3 {
+                        continue;
+                    }
+                    if i == 4 {
+                        ui.add_space((ui.available_height() - 160.).max(6.));
+                        ui.separator();
+                    }
                     let response = ui
                         .add_enabled(
                             self.work.is_none() && self.editor.is_none(),
                             Button::new("")
+                                .frame(false)
                                 .corner_radius(9)
-                                .selected(self.page == i)
-                                .min_size(vec2(ui.available_width(), 43.)),
+                                .min_size(vec2(ui.available_width(), 38.)),
                         )
                         .on_hover_text(*title);
                     let c = response.rect.left_center()
@@ -250,16 +257,42 @@ impl eframe::App for App {
                             },
                             0.,
                         );
-                    let ink = if self.page == i
-                        && Rgba::from(ui.visuals().selection.bg_fill).intensity() < 0.22
-                    {
-                        Color32::WHITE
-                    } else if self.page == i {
-                        Color32::BLACK
-                    } else {
-                        ui.visuals().text_color()
-                    };
-                    nav_icon(ui, i, c, ink);
+                    let blue = ui.visuals().selection.bg_fill;
+                    let selected = self.page == i;
+                    if selected || response.hovered() || response.has_focus() {
+                        let fill = if selected {
+                            blue.gamma_multiply(0.23)
+                        } else {
+                            ui.visuals().widgets.hovered.bg_fill
+                        };
+                        ui.painter().rect_filled(response.rect, 11., fill);
+                        ui.painter().rect_stroke(
+                            response.rect,
+                            11.,
+                            Stroke::new(
+                                1_f32,
+                                if response.has_focus() {
+                                    blue
+                                } else {
+                                    blue.gamma_multiply(0.4)
+                                },
+                            ),
+                            StrokeKind::Inside,
+                        );
+                        if selected {
+                            ui.painter().rect_filled(
+                                Rect::from_center_size(
+                                    response.rect.left_center() + vec2(2., 0.),
+                                    vec2(3., 19.),
+                                ),
+                                2.,
+                                blue,
+                            );
+                        }
+                    }
+                    response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, *title));
+                    let ink = ui.visuals().text_color();
+                    nav_icon(ui, i, c, if selected { blue } else { ink });
                     if !compact {
                         ui.painter().text(
                             c + vec2(21., 0.),
@@ -278,7 +311,7 @@ impl eframe::App for App {
                 ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
                     ui.add_space(15.);
                     ui.weak(if compact {
-                        "3.1"
+                        "3.2"
                     } else {
                         "3.2.0  •  EM VALIDAÇÃO"
                     });
@@ -292,7 +325,7 @@ impl App {
         CentralPanel::default()
             .frame(Frame::NONE.fill(bg).inner_margin(24))
             .show(ctx, |ui| {
-                ui.heading(RichText::new(NAV[self.page]).size(28.));
+                ui.heading(RichText::new(NAV[self.page]).size(23.).strong());
                 if !self.message.is_empty() {
                     ui.horizontal_wrapped(|ui| {
                         if ui.small_button("×").clicked() {
@@ -354,7 +387,7 @@ fn primary(ui: &mut Ui, label: &str) -> bool {
 }
 
 #[test]
-fn six_pages_render_without_starting_jobs() {
+fn pages_render_without_starting_jobs() {
     let tmp = tempfile::tempdir().unwrap();
     let mut app = App::at(tmp.path().to_owned());
     let ctx = Context::default();

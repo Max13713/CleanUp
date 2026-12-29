@@ -215,7 +215,22 @@ pub fn drives() -> Vec<(String, u64, u64)> {
         out
     }
     #[cfg(not(windows))]
-    vec![]
+    {
+        let Ok(data) = std::process::Command::new("df")
+            .args(["-B1", "--output=size,avail", "/"])
+            .output()
+        else {
+            return vec![];
+        };
+        let text = String::from_utf8_lossy(&data.stdout);
+        let mut numbers = text
+            .split_whitespace()
+            .filter_map(|v| v.parse::<u64>().ok());
+        match (numbers.next(), numbers.next()) {
+            (Some(cap), Some(free)) if cap > 0 => vec![("/".into(), cap, free)],
+            _ => vec![],
+        }
+    }
 }
 pub fn open(p: &Path) -> Result<()> {
     #[cfg(windows)]
