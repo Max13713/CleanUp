@@ -13,3 +13,11 @@ Próxima validação em Windows x64 isolado: executar cargo test --locked, compa
 ## Organização do repositório
 
 O projeto Cargo fica na raiz, com `src/`, `tests/` e `config/`. A referência 2.3.1 fica em `legacy/2.3.1/`, e a distribuição Windows x64 3.0.0 previamente versionada fica em `dist/3.0.0-windows-x64/`. A reorganização não altera a lógica nem a versão do programa. O planejamento da interface gráfica está em `docs/ROADMAP.md`.
+
+## 3.1.0-beta.1
+
+A branch develop/3.1 integra a base Rust local e a organização da main em cabb45e. src/engine.rs concentra a autorização, seleção, inventário e cancelamento. src/gui/ contém os componentes e páginas. src/services.rs lê históricos, configurações e unidades. Os trabalhos usam canais e sinal atômico. Durante o inventário o total individual é desconhecido, por isso a interface exibe atividade e contagem. Durante a exclusão o total vem do inventário.
+
+A distribuição GNU usa eframe/glow, gráficos desenhados no egui, rfd, window-vibrancy e ícone incorporado por windres. O desfoque nativo não expõe ajuste contínuo. As métricas históricas vêm dos resumos de texto existentes. Não há telemetria.
+
+Validado em Linux com testes automatizados, compilação cruzada e inspeção visual da janela. A validação nativa em Windows 10 e 11 segue pendente. Não promover para estável antes dos testes nativos.

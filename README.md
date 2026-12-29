@@ -1,69 +1,41 @@
-# CleanUp 3.0.0
+# CleanUp 3.1.0-beta.1
 
-Utilitário portátil e manual para analisar e limpar arquivos temporários no Windows x64, desenvolvido em Rust.
+Utilitário portátil para Windows 10 e 11 x64 em português brasileiro. **Em validação.** A compilação cruzada foi concluída. Ainda faltam testes nativos em Windows, inclusive NTFS, bloqueios, DPI, transparência e drivers. Até lá, use apenas uma máquina de testes com dados fictícios.
 
-> **Status:** a versão 3.0.0 (console) está em validação no Windows. A versão 3.1, com interface gráfica, está planejada; ainda não está disponível nesta base.
+## Primeira execução
 
-## Versões
+Extraia o ZIP inteiro para uma pasta local gravável fora dos destinos de limpeza. Abra **CleanUp.exe** como usuário comum. Não há agendamento, elevação automática nem limpeza ao iniciar ou sair. O programa cria a configuração oficial se ausente e a pasta de logs quando uma operação precisa dela.
 
-| Versão | Situação | Local |
-| --- | --- | --- |
-| 3.1 | Planejada — interface gráfica | [Roadmap](docs/ROADMAP.md) |
-| 3.0.0 | Rust — em validação | [Código-fonte](src/) · [Distribuição Windows x64](dist/3.0.0-windows-x64/) |
-| 2.3.1 | Referência PowerShell | [Versão legada](legacy/2.3.1/) |
+A interface usa egui/eframe e OpenGL via glow. Requer driver gráfico compatível. As importações diretas do executável são DLLs do Windows. Não requer Rust, PowerShell, BAT, WebView2 ou .NET. Para abrir relatórios e pastas utiliza o Bloco de Notas e o Explorador do Windows.
 
-## Estrutura do repositório
+## Da versão 3.0 para a 3.1
 
-- `src/`: código Rust atual.
-- `tests/`: testes automatizados com dados fictícios.
-- `config/`: definição oficial dos 16 destinos.
-- `legacy/2.3.1/`: referência PowerShell e documentação histórica.
-- `dist/3.0.0-windows-x64/`: distribuição 3.0.0 previamente armazenada no repositório.
-- `docs/`: planejamento e documentação auxiliar.
-- [`CHANGELOG.md`](CHANGELOG.md): histórico de versões.
-- [`CONTEXT.md`](CONTEXT.md) e [`AGENTS.md`](AGENTS.md): contexto e orientações de desenvolvimento.
+O console deu lugar à janela gráfica. Foram acrescentados simulação avançada, seleção individual, cancelamento, gráficos e preferências locais. Para migrar, com o aplicativo fechado, copie os logs anteriores para logs/ e os cadastros para config/custom_folders.txt. Preserve uma cópia de segurança. Não transporte executáveis antigos para a nova pasta.
 
-Para distribuições futuras, prefira o GitHub Releases após aprovação do responsável, em vez de adicionar novos executáveis ao código-fonte.
+- **Visão geral** mostra unidades fixas locais, espaço real, potencial da última simulação concluída e histórico de exclusões. O seletor altera o gráfico da unidade. As análises e totais históricos abrangem todas as unidades. O potencial pode estar desatualizado.
+- **Limpeza** oferece simulação e limpeza em modo normal ou avançado. O normal inclui até 15 caminhos oficiais mais os personalizados normais ativos. O avançado inclui também CrashDumps e os demais avançados ativos. As duas simulações preservam os arquivos. Dumps podem ser úteis para diagnóstico.
+- **Gerenciar caminhos** permite pesquisar, filtrar e alterar a seleção. Restaurar padrão reativa os 16 oficiais e desativa os personalizados. As definições oficiais permanecem protegidas.
+- **Histórico** lê os pares cleanup_DATA_HORA.log e history_DATA_HORA.log da 3.0 e 3.1. Filtre pelo início da data, tipo, status ou texto. Consulte o detalhe ou exporte para um arquivo novo em CSV, TXT ou JSON. Registros sem resumo são incompletos e não entram no total liberado. Logs contêm caminhos pessoais e ficam no computador.
+- **Configurações** permite escolher tema automático, claro ou escuro, cor, animações, escala e fundo. Acrylic e Mica dependem do Windows e da composição gráfica. Mica reflete o papel de parede. A intensidade de desfoque é controlada pelo sistema. Ajuste a opacidade do fundo quando disponível. Se o efeito falhar, use o fundo sólido.
+- **Sobre** dá acesso à documentação e à licença.
 
-## Uso
+## Segurança
 
-Extraia o ZIP para uma pasta local gravável fora dos destinos de limpeza, por exemplo em uma subpasta própria de ferramentas. Mantenha `config/folders.txt` ao lado do executável na estrutura fornecida. Abra `CleanUp.exe` como usuário comum. O programa funciona sem BAT, PowerShell ou instalação do Rust.
+**Excluir é permanente, inclusive nas subpastas.** Simule primeiro. Feche os programas associados. Revise a tabela e digite o caminho expandido de cada destino personalizado solicitado e depois SIM. Não há exclusão de diretórios. Cancelar interrompe novas exclusões assim que possível. Não recupera arquivos já removidos. Espere o resumo antes de fechar.
 
-| Opção | Efeito |
-|---|---|
-| 1. Simulação | Analisa os 15 destinos normais e personalizados normais. Nenhum arquivo do inventário é removido. |
-| 2. Limpeza normal | Analisa os mesmos destinos e aguarda confirmação. |
-| 3. Limpeza avançada | Inclui CrashDumps e personalizados avançados. Dumps podem ser úteis para diagnóstico. |
-| 4. Gerenciar caminhos | Lista, adiciona, edita, remove cadastros personalizados e valida a configuração. |
-| 0. Sair | Encerra sem criar logs. |
+O inventário verifica ancestrais, links, junctions, identidade e volume. A remoção usa o mesmo handle validado e confere os processos novamente. Falhas de acesso, arquivos em uso e alterações concorrentes podem impedir operações. As verificações reduzem riscos sem tornar o sistema de arquivos imutável. Sem o par inicial de logs a operação é bloqueada. O espaço liberado é estimado pelo tamanho lógico dos arquivos excluídos.
 
-**A exclusão é permanente e inclui arquivos nas subpastas.** As pastas permanecem. Confira a simulação antes de limpar. Feche jogos e programas associados. Cada destino personalizado selecionado para limpeza exige digitar seu caminho expandido. Digite exatamente `SIM` na confirmação final ou qualquer outra resposta para cancelar. Não use limpezas reais antes da validação em Windows isolado.
+## Caminhos personalizados
 
-## Destinos
+Em Gerenciar caminhos, escolha Adicionar. Selecione uma pasta de cache específica em unidade local fixa. Informe nome, processos sem .exe separados por ponto e vírgula e modo. O padrão é avançado. Analise a prévia, digite CADASTRAR e SIM e salve. Remover apaga somente o cadastro. Nunca cadastre uma pasta com documentos ou arquivos pessoais.
 
-O arquivo externo UTF-8 `config/folders.txt` contém os 16 destinos da versão 2.3.1. Alterar campos, ordem ou destinos oficiais bloqueia a operação. Linhas vazias e comentários iniciados por # são ignorados.
+O formato UTF-8 é Nome|Caminho|Processos|Avancado. Mantenha intacto config/folders.txt. A lista oficial é comparada com a referência incorporada. Caminhos sobrepostos, raízes, diretórios protegidos e caminhos ambíguos são bloqueados. Configurações inválidas podem exigir correção manual com o programa fechado. Não execute duas instâncias para editar simultaneamente.
 
-Para cadastrar uma pasta local de outra unidade fixa, selecione 4 e depois 2. Informe nome, caminho absoluto sem barra final, processos sem .exe separados por ponto e vírgula e modo. Enter seleciona o modo avançado. Confira a prévia, digite CADASTRAR e depois SIM. O cadastro não exclui arquivos. Editar substitui os campos do item escolhido e remover apaga apenas o cadastro.
+Os cadastros, preferências e seleção ficam em config/custom_folders.txt, config/settings.json e config/selection.json. Não distribua esses arquivos.
 
-O programa cria `config/custom_folders.txt` na primeira gravação. Exemplo do formato Nome|Caminho|Processos|Avancado:
+## Desenvolvimento e testes
 
-```text
-Cache de exemplo|D:\Aplicativos\Exemplo\Cache|Exemplo;Auxiliar|true
-```
-
-São reconhecidos os prefixos %LOCALAPPDATA%, %APPDATA%, %USERPROFILE% e %WINDIR% com os locais conhecidos do Windows. Use a interface para cadastrar. Um arquivo inválido pode exigir correção manual com o programa fechado. Não execute duas instâncias para editar simultaneamente.
-
-## Proteções e limites
-
-- Rejeita raízes, rede, padrões ambíguos, sobreposições, pastas críticas e destinos que se cruzem com a instalação. Use uma pasta específica, sem arquivos pessoais. Pastas personalizadas podem conter dados importantes mesmo quando passam pelas validações.
-- Ignora programas associados em execução, links simbólicos, junctions, outros reparse points e arquivos com múltiplos links físicos. Falhas de acesso ou de verificação podem reduzir o inventário.
-- Confere novamente os processos e a identidade dos arquivos antes da remoção. Mudanças simultâneas no sistema ainda podem afetar os resultados. Arquivos bloqueados podem permanecer.
-- As operações 1 a 3 criam automaticamente `logs/cleanup_DATA_HORA.log` e `logs/history_DATA_HORA.log` com milissegundos e sufixo em colisões. Incluem cancelamentos e erros de configuração. Sem logs iniciais, a operação é bloqueada. Um histórico sem resumo pode indicar interrupção.
-- O espaço liberado é uma estimativa baseada no tamanho lógico. Os logs contêm caminhos locais e permanecem no computador.
-
-## Desenvolvimento
-
-O arquivo rust-toolchain.toml fixa Rust 1.101.0. Na nuvem, ative o ambiente com `source /workspace/cleanup-rust.env`. A compilação cruzada usa MinGW-w64.
+Use Rust 1.101.0 com o alvo x86_64-pc-windows-gnu e MinGW-w64, incluindo windres. Na nuvem, execute primeiro `source /workspace/cleanup-rust.env`.
 
 ```sh
 cargo fmt --all -- --check
@@ -74,6 +46,6 @@ cargo test --locked --target x86_64-pc-windows-gnu --no-run
 cargo build --locked --release --target x86_64-pc-windows-gnu
 ```
 
-O executável fica em `target/x86_64-pc-windows-gnu/release/CleanUp.exe`. Copie a pasta config com apenas folders.txt para a distribuição. O modo --no-run apenas compila os testes. Rode cargo test --locked em Windows x64 para testar as APIs nativas. O teste de junction usa mklink em uma pasta temporária.
+O binário sai em target/x86_64-pc-windows-gnu/release/CleanUp.exe. O modo --no-run apenas compila. Em Windows use cargo test --locked --target x86_64-pc-windows-gnu com GNU instalado. Os testes de exclusão usam apenas arquivos fictícios em pastas temporárias. O teste de junction usa mklink. No Linux a janela serve para revisar o layout e as operações nativas ficam indisponíveis.
 
-A referência PowerShell, o BAT, o README e a configuração anteriores estão em `legacy/2.3.1/`. Licença MIT.
+O código-fonte preserva legacy/2.3.1 e o repositório mantém dist/3.0.0-windows-x64 como referência histórica. Licença MIT.

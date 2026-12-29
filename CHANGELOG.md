@@ -2,6 +2,7 @@
 ## 3.1.0-beta.1 — em validação
 - Motor com seleção independente, simulação avançada e cancelamento cooperativo.
 - Interface gráfica com seis páginas, histórico local, seleção e cadastro de caminhos e temas.
+- Ícones vetoriais, progresso por arquivo em lotes pequenos e teste de cancelamento parcial.
 
 ## 3.0.0 — em validação
 - Migração para Rust com console nativo Windows x64 e progresso por destino e arquivo.
