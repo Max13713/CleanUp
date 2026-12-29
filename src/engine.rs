@@ -1,0 +1,342 @@
+use crate::{Result, config::*, invalid, inventory::*, logger::*};
+use std::{
+    collections::BTreeSet,
+    path::Path,
+    sync::atomic::{AtomicBool, Ordering},
+};
+#[derive(Clone, Copy, Default)]
+pub struct Mode {
+    pub advanced: bool,
+    pub clean: bool,
+}
+impl Mode {
+    pub fn label(self) -> &'static str {
+        match (self.clean, self.advanced) {
+            (false, false) => "Simulação normal",
+            (false, true) => "Simulação avançada",
+            (true, false) => "Limpeza normal",
+            (true, true) => "Limpeza avançada",
+        }
+    }
+}
+#[derive(Clone, Default)]
+pub struct Row {
+    pub name: String,
+    pub path: String,
+    pub category: String,
+    pub files: usize,
+    pub bytes: u64,
+    pub errors: usize,
+    pub status: String,
+}
+pub enum Event {
+    Progress(String, usize, usize, usize, usize),
+    Row(Row),
+    Review(Vec<String>, std::sync::mpsc::Sender<(Vec<String>, String)>),
+    Done(String),
+}
+#[derive(Default)]
+struct Stats {
+    found: usize,
+    bytes: u64,
+    deleted: usize,
+    freed: u64,
+    ignored: usize,
+    missing: usize,
+    links: usize,
+    errors: usize,
+}
+impl Stats {
+    fn summary(&self) -> String {
+        format!(
+            "============= RESUMO =============
+Arquivos encontrados: {}
+Espaço analisado: {}
+Arquivos excluídos: {}
+Espaço liberado estimado: {}
+Pastas ignoradas: {} | Ausentes: {}
+Links ignorados: {} | Falhas: {}",
+            self.found,
+            size(self.bytes),
+            self.deleted,
+            size(self.freed),
+            self.ignored,
+            self.missing,
+            self.links,
+            self.errors
+        )
+    }
+}
+pub fn read_targets(base: &Path) -> Result<Vec<Target>> {
+    #[cfg(windows)]
+    let _lock = crate::windows::guard(&base.join("config"))?;
+    let all = load(base)?;
+    #[cfg(windows)]
+    {
+        let mut resolved = all;
+        crate::windows::resolve(&mut resolved, base)?;
+        Ok(resolved)
+    }
+    #[cfg(not(windows))]
+    Ok(all)
+}
+pub fn busy(names: &[String]) -> Result<bool> {
+    #[cfg(windows)]
+    {
+        crate::windows::running(names)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = names;
+        Err(invalid("Requer Windows x64"))
+    }
+}
+pub struct Job {
+    pub mode: Mode,
+    pub disabled: BTreeSet<String>,
+    pub stop: AtomicBool,
+}
+impl Job {
+    fn cancelled(&self) -> bool {
+        self.stop.load(Ordering::Acquire)
+    }
+    pub fn run(&self, base: &Path, expected: &[Target], send: impl Fn(Event)) -> Result<String> {
+        let mut logs = Logs::new(&base.join("logs"), self.mode.label())?;
+        let mut stats = Stats::default();
+        let result = read_targets(base).and_then(|all| {
+            if all != expected {
+                return Err(invalid(
+                    "Configuração alterada. Valide os caminhos novamente.",
+                ));
+            }
+            self.execute(&all, &mut logs, &mut stats, send, busy)
+        });
+        let status = match result {
+            Ok(s) => s.to_owned(),
+            Err(e) => {
+                stats.errors += 1;
+                format!("Interrompida: {e}")
+            }
+        };
+        let summary = format!("{status}\n{}", stats.summary());
+        logs.finish(&summary)?;
+        Ok(summary)
+    }
+    fn execute(
+        &self,
+        all: &[Target],
+        logs: &mut Logs,
+        s: &mut Stats,
+        send: impl Fn(Event),
+        mut running: impl FnMut(&[String]) -> Result<bool>,
+    ) -> Result<&'static str> {
+        let selected: Vec<_> = all
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| !self.disabled.contains(&t.raw) && (!t.advanced || self.mode.advanced))
+            .collect();
+        if selected.is_empty() {
+            return Err(invalid("Nenhum destino ativo neste modo"));
+        }
+        let mut plans = vec![];
+        let mut custom = vec![];
+        for (i, &(index, t)) in selected.iter().enumerate() {
+            if self.cancelled() {
+                return Ok("Cancelada");
+            }
+            let mut row = Row {
+                name: t.name.clone(),
+                path: t.path.display().to_string(),
+                category: if t.advanced { "Avançado" } else { "Normal" }.into(),
+                ..Default::default()
+            };
+            let progress = |n| send(Event::Progress(row.path.clone(), i, selected.len(), n, 0));
+            progress(0);
+            if running(&t.processes)? {
+                s.ignored += 1;
+                row.status = "Programa aberto".into();
+            } else {
+                match scan_until(
+                    &t.path,
+                    |n| {
+                        if n % 100 == 0 {
+                            progress(n)
+                        }
+                    },
+                    || self.cancelled(),
+                ) {
+                    Err(e) => {
+                        if e.kind() == std::io::ErrorKind::NotFound {
+                            s.missing += 1;
+                            row.status = "Ausente".into()
+                        } else {
+                            s.ignored += 1;
+                            s.errors += 1;
+                            row.errors = 1;
+                            row.status = format!("Ignorado: {e}")
+                        }
+                    }
+                    Ok(inv) => {
+                        row.files = inv.files.len();
+                        row.bytes = inv.bytes;
+                        row.errors = inv.errors.len();
+                        s.found += row.files;
+                        s.bytes += row.bytes;
+                        s.links += inv.links;
+                        s.errors += row.errors;
+                        for err in &inv.errors {
+                            logs.event(&format!("[ERROR] {err}"))?
+                        }
+                        row.status = if self.cancelled() {
+                            "Parcial"
+                        } else if self.mode.clean {
+                            "Revisar"
+                        } else {
+                            "Analisado"
+                        }
+                        .into();
+                        if self.mode.clean && !inv.files.is_empty() {
+                            if index >= 16 {
+                                custom.push(row.path.clone())
+                            }
+                            plans.push((t, inv, row.clone()));
+                        }
+                    }
+                }
+            }
+            logs.event(&format!(
+                "{} | {} | {} | {} arquivos | {} | {} falhas",
+                row.name,
+                row.path,
+                row.status,
+                row.files,
+                size(row.bytes),
+                row.errors
+            ))?;
+            send(Event::Row(row));
+        }
+        if self.cancelled() {
+            return Ok("Cancelada");
+        }
+        if !self.mode.clean {
+            return Ok("Simulação concluída");
+        }
+        if plans.is_empty() {
+            return Ok("Nenhum arquivo disponível");
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        send(Event::Review(custom.clone(), tx));
+        loop {
+            if self.cancelled() {
+                return Ok("Cancelada");
+            }
+            match rx.recv_timeout(std::time::Duration::from_millis(100)) {
+                Ok((paths, answer)) if paths == custom && confirmed(&answer) => break,
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                _ => return Ok("Cancelada"),
+            }
+        }
+        let total = plans.len();
+        for (i, (t, inv, mut row)) in plans.into_iter().enumerate() {
+            let before = s.deleted;
+            for (j, (p, id)) in inv.files.into_iter().enumerate() {
+                if self.cancelled() {
+                    return Ok("Cancelada");
+                }
+                if running(&t.processes)? {
+                    s.ignored += 1;
+                    row.status = "Programa aberto".into();
+                    break;
+                }
+                if j % 25 == 0 || j + 1 == row.files {
+                    send(Event::Progress(
+                        row.path.clone(),
+                        i,
+                        total,
+                        j + 1,
+                        row.files,
+                    ))
+                }
+                if self.cancelled() {
+                    return Ok("Cancelada");
+                }
+                match delete(&t.path, &p, id) {
+                    Ok(()) => {
+                        s.deleted += 1;
+                        s.freed += id[0];
+                        logs.event(&format!(
+                            "[INFO] Excluído {} | {}",
+                            p.display(),
+                            size(id[0])
+                        ))?
+                    }
+                    Err(e) => {
+                        row.errors += 1;
+                        s.errors += 1;
+                        logs.event(&format!("[ERROR] {} | {e}", p.display()))?
+                    }
+                }
+            }
+            if row.status == "Revisar" {
+                row.status = format!("{} excluídos", s.deleted - before)
+            }
+            logs.event(&format!(
+                "{} | {} | {} falhas",
+                row.name, row.status, row.errors
+            ))?;
+            send(Event::Row(row))
+        }
+        Ok("Limpeza concluída")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    #[test]
+    fn modes_selection_and_cancellation() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut all = official(ORIGINAL)?;
+        for (i, t) in all.iter_mut().enumerate() {
+            t.path = dir.path().join(i.to_string());
+            fs::create_dir(&t.path)?;
+            fs::write(t.path.join("sample"), "abc")?;
+        }
+        let mut logs = Logs::new(&dir.path().join("logs"), "test")?;
+        let mut job = Job {
+            mode: Mode::default(),
+            disabled: BTreeSet::new(),
+            stop: false.into(),
+        };
+        for (advanced, expected) in [(false, 12), (true, 13)] {
+            job.mode.advanced = advanced;
+            let mut s = Stats::default();
+            job.execute(
+                &all,
+                &mut logs,
+                &mut s,
+                |ev| assert!(!matches!(ev, Event::Review(..))),
+                |p| Ok(p.iter().any(|x| x == "Discord")),
+            )?;
+            assert_eq!((s.found, s.ignored, s.deleted), (expected, 3, 0));
+        }
+        job.disabled.insert(all[0].raw.clone());
+        job.mode.clean = true;
+        let mut stats = Stats::default();
+        job.execute(
+            &all,
+            &mut logs,
+            &mut stats,
+            |ev| match ev {
+                Event::Review(_, tx) => tx.send((vec![], "SIM".into())).unwrap(),
+                Event::Progress(_, _, _, _, 1) => job.stop.store(true, Ordering::Release),
+                _ => (),
+            },
+            |_| Ok(false),
+        )?;
+        assert_eq!((stats.found, stats.deleted), (15, 0));
+        assert!(all.iter().all(|t| t.path.join("sample").exists()));
+        Ok(())
+    }
+}

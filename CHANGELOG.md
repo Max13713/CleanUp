@@ -1,4 +1,6 @@
 # Histórico
+## 3.1.0-beta.1 — em validação
+- Motor com seleção independente, simulação avançada e cancelamento cooperativo.
 
 ## 3.0.0 — em validação
 - Migração para Rust com console nativo Windows x64 e progresso por destino e arquivo.
