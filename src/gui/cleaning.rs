@@ -41,6 +41,7 @@ impl App {
         self.page = 1;
         self.message.clear();
         self.rows.clear();
+        self.toast = None;
         self.outcome = None;
         self.work = Some(Work {
             job,
@@ -89,7 +90,20 @@ impl App {
                 Event::Done(text) => {
                     self.calendar.files = None;
                     match text {
-                        Ok(o) => self.outcome = Some(o),
+                        Ok(o) => {
+                            let category = if o.stats.errors > 0 {
+                                2
+                            } else {
+                                usize::from(o.mode.clean)
+                            };
+                            if self.settings.notifications[category] && o.status != "Cancelada" {
+                                self.toast = Some((
+                                    Instant::now() + Duration::from_secs(4),
+                                    o.status.clone(),
+                                ));
+                            }
+                            self.outcome = Some(o)
+                        }
                         Err(e) => self.message = format!("Interrompida • {e}"),
                     };
                     self.review = None;
@@ -191,6 +205,7 @@ if ui.button("Cancelar operação").clicked(){w.job.stop.store(true,Ordering::Re
                 })
                 .inner;
             if back {
+                self.toast = None;
                 self.outcome = None;
                 self.rows.clear();
                 return;

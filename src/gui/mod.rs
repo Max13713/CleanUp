@@ -93,6 +93,7 @@ pub struct App {
     records: Vec<Record>,
     drives: Vec<(String, u64, u64)>,
     rows: Vec<Row>,
+    toast: Option<(Instant, String)>,
     outcome: Option<Outcome>,
     work: Option<cleaning::Work>,
     review: Option<cleaning::Review>,
@@ -154,6 +155,7 @@ impl App {
             records,
             drives: drives(),
             rows: vec![],
+            toast: None,
             outcome: None,
             work: None,
             review: None,
@@ -334,7 +336,23 @@ impl eframe::App for App {
                     });
                 });
             });
-        self.content(ctx, bg)
+        self.content(ctx, bg);
+        if let Some((until, text)) = &self.toast {
+            if let Some(left) = until.checked_duration_since(Instant::now()) {
+                ctx.request_repaint_after(left);
+                Area::new(Id::new("toast"))
+                    .anchor(Align2::RIGHT_BOTTOM, [-22., -22.])
+                    .order(Order::Foreground)
+                    .interactable(false)
+                    .show(ctx, |ui| {
+                        Frame::popup(ui.style()).inner_margin(16).show(ui, |ui| {
+                            ui.strong(text);
+                        });
+                    });
+            } else {
+                self.toast = None
+            }
+        }
     }
 }
 impl App {

@@ -284,7 +284,14 @@ impl App {
                 );
             }
             3 => {
-                ui.label("As falhas críticas permanecem visíveis.");
+                for (flag, label) in s.notifications.iter_mut().zip([
+                    "Simulação concluída",
+                    "Limpeza concluída",
+                    "Falhas comuns",
+                ]) {
+                    toggle(ui, label, "Mostrar aviso temporário na janela.", flag);
+                }
+                ui.label("Erros críticos continuam visíveis nos resultados.");
             }
             4 => self.history_page(ui),
             5 => {
