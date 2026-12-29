@@ -4,3 +4,9 @@
 - A execução é manual. Mantenha a confirmação SIM, a validação por handle, o bloqueio de links e a preservação de diretórios. Em caso de dúvida, preserve o arquivo.
 - Use apenas dados fictícios em pastas temporárias isoladas nos testes. Nunca teste exclusões em caches reais. Não versione logs ou cadastros pessoais.
 - Atualize README.md, CONTEXT.md e CHANGELOG.md conforme as mudanças. Rode as verificações do README, distinguindo compilação cruzada de testes executados no Windows.
+
+## Git e distribuição
+- Desenvolva em branch separada, com commits pequenos por etapa funcional após os testes pertinentes.
+- Use Conventional Commits. Registre resultados e limitações da validação; compilação cruzada não equivale a testes nativos no Windows.
+- Preserve arquivos históricos e não reescreva o histórico. Não faça merge na main nem publique releases sem autorização do responsável.
+- Não versione logs, configurações pessoais, executáveis novos ou artefatos de compilação. Mantenha a distribuição 3.0.0 histórica intacta.
