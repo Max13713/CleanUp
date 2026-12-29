@@ -354,7 +354,7 @@ impl eframe::App for App {
                     ui.weak(if compact {
                         "3.3"
                     } else {
-                        "3.3.0  •  EM VALIDAÇÃO"
+                        "3.3.1  •  EM VALIDAÇÃO"
                     });
                 });
             });
@@ -398,7 +398,7 @@ impl App {
     }
     fn about(&mut self, ui: &mut Ui) {
         logo(ui, 96.);
-        ui.heading("CleanUp 3.3.0");
+        ui.heading("CleanUp 3.3.1");
         ui.label("Utilitário portátil para Windows x64 • Rust • Licença MIT");
         ui.label("Desenvolvido por Max. Interface com egui e eframe. Em validação nativa.");
         ui.label("Execução manual e local. A consulta opcional de versões acessa o GitHub.");

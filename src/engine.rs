@@ -108,7 +108,7 @@ pub struct Job {
 }
 impl Job {
     fn selection_unchanged(&self, base: &Path) -> Result<bool> {
-        let file = base.join("config/selection.json");
+        let file = base.join("config").join("selection.json");
         let stored: BTreeSet<String> = if file.try_exists()? {
             #[cfg(windows)]
             let _guard = crate::windows::guard(&base.join("config"))?;
@@ -502,7 +502,38 @@ fn changed_selection_denies_old_plan() -> Result<()> {
     };
     assert!(job.selection_unchanged(temp.path())?);
     std::fs::create_dir(temp.path().join("config"))?;
-    std::fs::write(temp.path().join("config/selection.json"), r#"["destino"]"#)?;
+    std::fs::write(
+        temp.path().join("config").join("selection.json"),
+        r#"["destino"]"#,
+    )?;
     assert!(!job.selection_unchanged(temp.path())?);
+    Ok(())
+}
+
+#[test]
+fn persisted_selection_with_all_folders_off() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path().join("config");
+    std::fs::create_dir(&dir)?;
+    let disabled: BTreeSet<_> = official(ORIGINAL)?.into_iter().map(|t| t.raw).collect();
+    let file = dir.join("selection.json");
+    std::fs::write(&file, serde_json::to_vec(&disabled)?)?;
+    let job = Job {
+        mode: Mode {
+            advanced: true,
+            clean: false,
+        },
+        disabled,
+        recycle: true,
+        hidden: false,
+        stop: false.into(),
+    };
+    assert!(job.selection_unchanged(tmp.path())?);
+    #[cfg(windows)]
+    {
+        // Reproduce 3.3.0's mixed separator spelling against the same file handle.
+        assert!(crate::windows::stamp(&tmp.path().join("config/selection.json")).is_err());
+        assert!(crate::windows::stamp(&file).is_ok());
+    }
     Ok(())
 }

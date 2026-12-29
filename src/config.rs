@@ -6,7 +6,7 @@ use std::{
 };
 
 pub const ORIGINAL: &str = include_str!("../legacy/2.3.1/config/folders.txt");
-pub const CUSTOM: &str = "config/custom_folders.txt";
+pub const CUSTOM: &str = "custom_folders.txt";
 #[derive(Debug, Clone, PartialEq)]
 pub struct Target {
     pub name: String,
@@ -131,8 +131,10 @@ pub fn official(text: &str) -> Result<Vec<Target>> {
     lines(text).map(parse).collect()
 }
 pub fn load(base: &Path) -> Result<Vec<Target>> {
-    let mut all = official(&fs::read_to_string(base.join("config/folders.txt"))?)?;
-    let file = base.join(CUSTOM);
+    let mut all = official(&fs::read_to_string(
+        base.join("config").join("folders.txt"),
+    )?)?;
+    let file = base.join("config").join(CUSTOM);
     if file.try_exists()? {
         for l in lines(&fs::read_to_string(file)?) {
             all.push(parse(l)?)
@@ -147,6 +149,6 @@ pub fn save(base: &Path, custom: &[Target]) -> Result<()> {
         writeln!(tmp, "{}", t.line())?
     }
     tmp.as_file().sync_all()?;
-    tmp.persist(base.join(CUSTOM))?;
+    tmp.persist(base.join("config").join(CUSTOM))?;
     Ok(())
 }

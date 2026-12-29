@@ -77,6 +77,7 @@ fn verified(mut detail: &File, summary: &File, id: &str) -> Result<()> {
             "CleanUp 3.1.0",
             "CleanUp 3.2.0 |",
             "CleanUp 3.3.0 |",
+            "CleanUp 3.3.1 |",
         ]
         .iter()
         .any(|v| head.starts_with(v))

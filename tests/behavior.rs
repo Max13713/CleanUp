@@ -166,7 +166,7 @@ fn locked_file() -> Result<()> {
 #[test]
 fn failed_save_preserves_previous() -> Result<()> {
     let tmp = tempfile::tempdir()?;
-    let path = tmp.path().join(CUSTOM);
+    let path = tmp.path().join("config").join(CUSTOM);
     fs::create_dir_all(&path)?;
     fs::write(path.join("sentinel"), "original")?;
     assert!(save(tmp.path(), &[]).is_err());
