@@ -4,6 +4,7 @@ use std::{collections::BTreeSet, fs, io::Write, path::Path};
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct Settings {
+    pub retention: crate::retention::Policy,
     pub theme: usize,
     pub accent: [u8; 3],
     pub scale: f32,
@@ -28,6 +29,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: 0,
+            retention: Default::default(),
             accent: [59, 130, 246],
             scale: 1.,
             animate: true,

@@ -100,6 +100,7 @@ pub struct App {
     filter: usize,
     state: usize,
     detail: Option<String>,
+    maintenance: records::Maintenance,
     calendar: records::Calendar,
     effect: Option<(usize, bool)>,
     glass_ok: bool,
@@ -159,6 +160,7 @@ impl App {
             filter: 0,
             state: 0,
             detail: None,
+            maintenance: Default::default(),
             calendar: Default::default(),
             effect: None,
             glass_ok: false,
@@ -223,6 +225,7 @@ impl eframe::App for App {
         self.desktop_tick(ctx);
         let bg = self.theme(ctx, frame);
         self.poll(ctx);
+        self.maintenance(ctx);
         titlebar::show(ctx);
         let compact = self.page == 4 || self.settings.compact || ctx.screen_rect().width() < 970.;
         SidePanel::left("nav")
@@ -253,7 +256,7 @@ impl eframe::App for App {
                     }
                     let response = ui
                         .add_enabled(
-                            self.work.is_none() && self.editor.is_none(),
+                            self.work.is_none() && self.editor.is_none() && !self.maintaining(),
                             Button::new("")
                                 .frame(false)
                                 .corner_radius(9)

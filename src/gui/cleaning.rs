@@ -14,7 +14,7 @@ pub(super) struct Review {
 }
 impl App {
     pub(super) fn start(&mut self, ctx: &Context, mode: Mode) {
-        if self.blocked || self.work.is_some() {
+        if self.blocked || self.work.is_some() || self.maintaining() {
             return;
         }
         let job = Arc::new(Job {

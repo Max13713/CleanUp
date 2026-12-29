@@ -1,6 +1,7 @@
 # Histórico
 ## 3.2.0 — em validação
 - Base de desenvolvimento derivada da 3.1.
+- Retenção opcional por calendário e remoção confirmada de pares verificados.
 - Histórico em Configurações com filtro de ano, mês e dia e leitor somente leitura.
 - Cadastro com prévia e confirmação única. Edição de nome sem confirmação.
 - Revisão única com autorização por inventário e por destino personalizado.

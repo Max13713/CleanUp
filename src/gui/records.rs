@@ -231,5 +231,188 @@ impl App {
                 ui.weak("Nenhum registro encontrado para este filtro.");
             }
         }
+        self.policy(ui);
+    }
+}
+
+use crate::retention::*;
+#[derive(Default)]
+pub(super) struct Maintenance {
+    next: Option<Instant>,
+    pending: Option<(bool, Vec<Pair>)>,
+    rx: Option<mpsc::Receiver<Result<Outcome>>>,
+}
+enum Outcome {
+    Preview(Vec<Pair>),
+    Finished(String),
+}
+impl App {
+    fn retention_job(&mut self, all: bool, execute: Option<Vec<Pair>>, auto: bool) {
+        if self.maintenance.rx.is_some() || self.work.is_some() {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        let base = self.base.clone();
+        let rule = self.settings.retention;
+        self.maintenance.rx = Some(rx);
+        std::thread::spawn(move || {
+            let run = || -> Result<Outcome> {
+                if let Some(pairs) = execute {
+                    return Ok(Outcome::Finished(purge(&base, pairs)));
+                }
+                let selection = preview(
+                    &base,
+                    if all {
+                        None
+                    } else {
+                        Some(rule.cutoff(today())?)
+                    },
+                )?;
+                Ok(if auto {
+                    Outcome::Finished(if selection.is_empty() {
+                        String::new()
+                    } else {
+                        purge(&base, selection)
+                    })
+                } else {
+                    Outcome::Preview(selection)
+                })
+            };
+            let _ = tx.send(run());
+        });
+    }
+    pub(super) fn maintenance(&mut self, ctx: &Context) {
+        if let Some(rx) = &self.maintenance.rx {
+            ctx.request_repaint_after(Duration::from_millis(150));
+            if ctx.input(|i| i.viewport().close_requested()) {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                self.message = "Aguarde o término da manutenção dos registros.".into()
+            }
+            match rx.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => return,
+                Ok(Ok(Outcome::Preview(list))) => self.maintenance.pending = Some((false, list)),
+                Ok(Ok(Outcome::Finished(msg))) => {
+                    if !msg.is_empty() {
+                        self.message = msg
+                    }
+                    self.calendar.files = None;
+                    self.detail = None;
+                    match history(&self.base) {
+                        Ok(r) => self.records = r,
+                        Err(e) => self.message = e.to_string(),
+                    }
+                }
+                Ok(Err(e)) => self.message = e.to_string(),
+                Err(_) => self.message = "Manutenção interrompida".into(),
+            }
+            self.maintenance.rx = None;
+        }
+        if let Some((enable, items)) = &self.maintenance.pending {
+            let mut confirm = false;
+            let mut cancel = false;
+            let rule = self.settings.retention;
+            let dialog=Modal::new(Id::new("retention")).show(ctx,|ui|{
+ui.set_width(420.);
+if *enable{ui.heading("Ativar retenção automática?");
+ui.label(format!("Excluir pares completos anteriores a {} {} ao abrir o aplicativo e a cada 6 horas enquanto ele estiver em execução.",rule.count,["dias","semanas","meses"][rule.unit]));}
+else{ui.heading("Excluir registros permanentemente?");
+ui.label(format!("{} pares de logs. A ação não pode ser desfeita.",items.len()));
+ScrollArea::vertical().max_height(220.).show(ui,|ui|{for pair in items{ui.label(format!("cleanup + history • {}",pair.id));}});}
+ui.horizontal(|ui|{
+cancel=ui.button("Cancelar").clicked();
+confirm=ui.add_enabled(*enable||!items.is_empty(),Button::new(if *enable{"Ativar retenção"}else{"Excluir registros"})).clicked();
+});
+});
+            if cancel || dialog.should_close() {
+                self.maintenance.pending = None
+            } else if confirm {
+                let (enable, pairs) = self.maintenance.pending.take().unwrap();
+                if enable {
+                    self.settings.retention.enabled = true;
+                    if let Err(e) = write(&self.base, "settings.json", &self.settings) {
+                        self.settings.retention.enabled = false;
+                        self.message = e.to_string()
+                    }
+                    self.maintenance.next = None;
+                } else {
+                    self.retention_job(false, Some(pairs), false)
+                }
+            }
+            return;
+        }
+        if self.settings.retention.enabled && cfg!(windows) && !self.blocked {
+            ctx.request_repaint_after(Duration::from_secs(60));
+            if self.work.is_none()
+                && self.editor.is_none()
+                && self.maintenance.next.is_none_or(|t| t <= Instant::now())
+            {
+                self.maintenance.next = Some(Instant::now() + Duration::from_secs(21600));
+                self.retention_job(false, None, true);
+            }
+        }
+    }
+    fn policy(&mut self, ui: &mut Ui) {
+        ui.separator();
+        ui.strong("Retenção de registros");
+        let rule = &mut self.settings.retention;
+        rule.unit = rule.unit.min(2);
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Manter por");
+            ui.add_enabled_ui(!rule.enabled, |ui| {
+                ui.add(DragValue::new(&mut rule.count).range(1..=u32::MAX));
+                ComboBox::from_id_salt("period")
+                    .selected_text(["Dias", "Semanas", "Meses"][rule.unit])
+                    .show_ui(ui, |ui| {
+                        for (i, u) in ["Dias", "Semanas", "Meses"].iter().enumerate() {
+                            ui.selectable_value(&mut rule.unit, i, *u);
+                        }
+                    });
+            });
+        });
+        let cut = rule.cutoff(today());
+        if let Ok(d) = cut {
+            ui.weak(format!(
+                "Antigos • anteriores a {d}. A seleção ignora os filtros da lista."
+            ));
+        } else {
+            ui.label("Período inválido.");
+        }
+        if cfg!(windows) && self.maintenance.rx.is_none() {
+            let mut request = None;
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .add_enabled(
+                        cut.is_ok() || rule.enabled,
+                        Button::new(if rule.enabled {
+                            "Desativar retenção automática"
+                        } else {
+                            "Ativar retenção automática"
+                        }),
+                    )
+                    .clicked()
+                {
+                    if rule.enabled {
+                        rule.enabled = false
+                    } else {
+                        self.maintenance.pending = Some((true, vec![]))
+                    }
+                }
+                if ui
+                    .add_enabled(cut.is_ok(), Button::new("Revisar antigos"))
+                    .clicked()
+                {
+                    request = Some(false)
+                }
+                if ui.button("Revisar todos").clicked() {
+                    request = Some(true)
+                }
+            });
+            if let Some(all) = request {
+                self.retention_job(all, None, false)
+            }
+        }
+    }
+    pub(super) fn maintaining(&self) -> bool {
+        self.maintenance.rx.is_some() || self.maintenance.pending.is_some()
     }
 }
