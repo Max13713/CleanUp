@@ -1,6 +1,23 @@
 use cleanup_ai_lab::*;
 fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
+        Some("compare") => {
+            let a: Vec<_> = std::env::args().collect();
+            let n = a.get(4).map_or(Ok(600), |s| s.parse())?;
+            let baseline = report::bench(None, "CPU", None, n, |c| Ok(Some(rules(c))))?;
+            let ai = model::run(
+                std::path::Path::new(a.get(2).ok_or("GGUF")?),
+                a.get(3).map_or("CPU", String::as_str),
+                n,
+                |_| true,
+            )?;
+            println!(
+                "{}\n{}\n{}",
+                baseline.summary(),
+                ai.summary(),
+                report::save(&[baseline, ai])?
+            );
+        }
         Some("rules") => {
             let r = report::bench(None, "CPU", None, 600, |c| Ok(Some(rules(c))))?;
             println!("{}\n{}", r.summary(), report::save(&[r])?);

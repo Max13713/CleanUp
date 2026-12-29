@@ -161,3 +161,4 @@ fn coverage() {
 fn reject_invalid() {
     assert!(verify(Path::new("Cargo.toml")).is_err())
 }
+pub mod model;
