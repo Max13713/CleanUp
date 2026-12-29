@@ -10,8 +10,7 @@ pub(super) struct Editor {
     path: String,
     apps: String,
     advanced: bool,
-    confirm: String,
-    authorize: String,
+    reviewing: bool,
     rx: Option<Preview>,
     summary: Option<(usize, u64)>,
 }
@@ -76,6 +75,9 @@ impl Editor {
         Ok(())
     }
     fn draw(&mut self, ui: &mut Ui, _app: &mut App) -> bool {
+        if self.remove {
+            self.reviewing = true;
+        }
         ui.heading(if self.remove {
             "Remover somente o cadastro"
         } else {
@@ -90,9 +92,9 @@ impl Editor {
                 for (label, value) in [
                     ("Nome", &mut self.name),
                     ("Caminho absoluto", &mut self.path),
-                    ("Processos sem .exe, separados por ;", &mut self.apps),
+                    ("Processos associados (opcional)", &mut self.apps),
                 ] {
-                    ui.label(label);
+                    ui.label(label);if label.starts_with("Processos"){ui.weak("Se algum destes programas estiver aberto, a pasta será ignorada. Separe nomes sem .exe por ponto e vírgula.");}
                     changed |= ui.text_edit_singleline(value).changed();
                 }
                 #[cfg(windows)]
@@ -110,11 +112,16 @@ impl Editor {
             });
             if changed {
                 self.summary = None;
-                self.confirm.clear();
-                self.authorize.clear();
+                self.reviewing = false;
             }
             #[cfg(windows)]
-            if self.rx.is_none() && ui.button("Analisar pasta").clicked() {
+            if _app
+                .targets
+                .get(self.index)
+                .is_none_or(|t| t.raw != self.path)
+                && self.rx.is_none()
+                && ui.button("Analisar pasta").clicked()
+            {
                 self.summary = None;
                 if let Err(e) = self.preview(_app, ui.ctx().clone()) {
                     _app.message = e.to_string()
@@ -125,37 +132,87 @@ impl Editor {
                 if let Ok(result) = rx.try_recv() {
                     self.rx = None;
                     match result {
-                        Ok(data) => self.summary = Some(data),
+                        Ok(data) => {
+                            self.summary = Some(data);
+                            self.reviewing = true;
+                        }
                         Err(e) => _app.message = e.to_string(),
                     }
                 }
             }
             if let Some((n, b)) = self.summary {
                 ui.label(format!("{n} arquivos • {} • inclui subpastas", size(b)));
-                ui.label("Digite CADASTRAR para autorizar");
-                ui.text_edit_singleline(&mut self.authorize);
             }
         }
-        ui.label("Digite SIM para salvar a alteração");
-        ui.text_edit_singleline(&mut self.confirm);
-        let cancelled = ui.button("Cancelar").clicked();
+        let mut cancelled = ui.button("Cancelar").clicked();
+        let mut save_now = !self.remove
+            && _app
+                .targets
+                .get(self.index)
+                .is_some_and(|t| t.raw == self.path)
+            && ui.button("Salvar alterações").clicked();
+        if self.reviewing {
+            let response = Modal::new(Id::new("registration")).show(ui.ctx(), |ui| {
+                ui.set_width(420.);
+                ui.heading(if self.remove {
+                    "Remover cadastro?"
+                } else {
+                    "Revisar destino"
+                });
+                ui.strong(&self.name);
+                #[cfg(windows)]
+                let expanded = self
+                    .candidate(_app)
+                    .ok()
+                    .and_then(|a| a.get(self.index).map(|t| t.path.display().to_string()))
+                    .filter(|_| !self.remove);
+                #[cfg(not(windows))]
+                let expanded: Option<String> = None;
+                ui.label(expanded.as_ref().unwrap_or(&self.path));
+                if self.remove {
+                    ui.label("A pasta e seus arquivos serão preservados.");
+                }
+                if let Some((n, b)) = self.summary {
+                    ui.label(format!("{n} arquivos • {} • inclui subpastas", size(b)));
+                }
+                ui.horizontal(|ui| {
+                    if ui.button("Cancelar").clicked() {
+                        self.reviewing = false;
+                        cancelled = self.remove
+                    }
+                    if ui
+                        .button(if self.remove {
+                            "Remover cadastro"
+                        } else {
+                            "Salvar destino"
+                        })
+                        .clicked()
+                    {
+                        save_now = true
+                    }
+                });
+            });
+            if response.should_close() {
+                self.reviewing = false;
+                cancelled = self.remove;
+                save_now = false
+            }
+        }
         #[cfg(windows)]
-        if ui
-            .add_enabled(
-                self.confirm == "SIM"
-                    && (self.remove || self.summary.is_some() && self.authorize == "CADASTRAR"),
-                Button::new("Salvar alteração"),
-            )
-            .clicked()
-        {
+        if save_now {
             match self.commit(_app) {
                 Ok(()) => {
                     _app.message = "Cadastro atualizado".into();
                     return true;
                 }
-                Err(e) => _app.message = e.to_string(),
+                Err(e) => {
+                    self.reviewing = false;
+                    _app.message = e.to_string()
+                }
             }
         }
+        #[cfg(not(windows))]
+        let _ = save_now;
         cancelled
     }
 }
