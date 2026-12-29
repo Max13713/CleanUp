@@ -1,6 +1,29 @@
 # CleanUp 3.0.0
 
-Utilitário manual para analisar e excluir arquivos temporários no Windows x64. A versão Rust está em validação. A execução nativa no Windows ainda precisa ser verificada.
+Utilitário portátil e manual para analisar e limpar arquivos temporários no Windows x64, desenvolvido em Rust.
+
+> **Status:** a versão 3.0.0 (console) está em validação no Windows. A versão 3.1, com interface gráfica, está planejada; ainda não está disponível nesta base.
+
+## Versões
+
+| Versão | Situação | Local |
+| --- | --- | --- |
+| 3.1 | Planejada — interface gráfica | [Roadmap](docs/ROADMAP.md) |
+| 3.0.0 | Rust — em validação | [Código-fonte](src/) · [Distribuição Windows x64](dist/3.0.0-windows-x64/) |
+| 2.3.1 | Referência PowerShell | [Versão legada](legacy/2.3.1/) |
+
+## Estrutura do repositório
+
+- `src/`: código Rust atual.
+- `tests/`: testes automatizados com dados fictícios.
+- `config/`: definição oficial dos 16 destinos.
+- `legacy/2.3.1/`: referência PowerShell e documentação histórica.
+- `dist/3.0.0-windows-x64/`: distribuição 3.0.0 previamente armazenada no repositório.
+- `docs/`: planejamento e documentação auxiliar.
+- [`CHANGELOG.md`](CHANGELOG.md): histórico de versões.
+- [`CONTEXT.md`](CONTEXT.md) e [`AGENTS.md`](AGENTS.md): contexto e orientações de desenvolvimento.
+
+Para distribuições futuras, prefira o GitHub Releases após aprovação do responsável, em vez de adicionar novos executáveis ao código-fonte.
 
 ## Uso
 
