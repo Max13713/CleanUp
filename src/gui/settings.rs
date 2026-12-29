@@ -7,7 +7,7 @@ const CATEGORIES: [(&str, &str); 7] = [
     ),
     (
         "Aparência",
-        "tema fundo vidro opacidade animações escala cor",
+        "tema fundo vidro desfoque animações escala cor",
     ),
     ("Limpeza", "simulação análise arquivos ocultos tamanho"),
     ("Notificações", "avisos conclusão falhas"),
@@ -23,11 +23,10 @@ pub(super) fn switch(ui: &mut Ui, b: &mut bool, label: &str) {
     r.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, *b, label));
     let t = ui.ctx().animate_bool(r.id, *b);
     let rect = r.rect;
-    let fill = if *b {
-        ui.visuals().selection.bg_fill
-    } else {
-        Color32::from_gray(115)
-    };
+    let fill = Color32::from(lerp(
+        Rgba::from(Color32::from_gray(115))..=Rgba::from(ui.visuals().selection.bg_fill),
+        t,
+    ));
     ui.painter().rect_filled(rect, 14., fill);
     ui.painter().circle_filled(
         pos2(
@@ -47,7 +46,7 @@ pub(super) fn switch(ui: &mut Ui, b: &mut bool, label: &str) {
     }
 }
 pub(super) fn row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mut Ui)) {
-    Frame::new()
+    let response = Frame::new()
         .fill(ui.visuals().faint_bg_color)
         .inner_margin(14)
         .corner_radius(9)
@@ -77,7 +76,16 @@ pub(super) fn row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mu
                     ui.with_layout(Layout::right_to_left(Align::Center), control);
                 });
             }
-        });
+        })
+        .response;
+    if response.contains_pointer() && ui.is_enabled() {
+        ui.painter().rect_stroke(
+            response.rect,
+            9.,
+            Stroke::new(1., ui.visuals().selection.bg_fill),
+            StrokeKind::Inside,
+        );
+    }
 }
 pub(super) fn choice(ui: &mut Ui, title: &str, desc: &str, val: &mut usize, labels: &[&str]) {
     *val = (*val).min(labels.len() - 1);
@@ -235,23 +243,12 @@ impl App {
                 choice(
                     ui,
                     "Material do fundo",
-                    "Acrylic desfoca o fundo. Mica usa o papel de parede.",
+                    "Vidro usa a composição do Windows 11. O sistema define o desfoque.",
                     &mut s.glass,
-                    &["Sólido", "Acrylic", "Mica"],
+                    &["Sólido", "Vidro"],
                 );
-                if s.glass != 0 {
-                    if self.glass_ok {
-                        row(
-                            ui,
-                            "Opacidade",
-                            "O Windows controla a intensidade do desfoque.",
-                            |ui| {
-                                ui.add(Slider::new(&mut s.opacity, 100..=250));
-                            },
-                        );
-                    } else {
-                        ui.label("Efeito indisponível. Fundo sólido ativo.");
-                    }
+                if s.glass != 0 && !self.glass_ok {
+                    ui.label("Vidro indisponível. Fundo sólido ativo.");
                 }
                 toggle(
                     ui,
@@ -259,9 +256,15 @@ impl App {
                     "Transições suaves nos controles.",
                     &mut s.animate,
                 );
-                row(ui, "Escala", "Ajuste os textos e controles.", |ui| {
-                    ui.add(Slider::new(&mut s.scale, 0.8..=1.6).step_by(0.05));
-                });
+                let mut index = theme::preset(s.scale);
+                choice(
+                    ui,
+                    "Escala",
+                    "Tamanho de textos e controles.",
+                    &mut index,
+                    &["Pequeno (85%)", "Médio (100%)", "Grande (125%)"],
+                );
+                s.scale = theme::SCALES[index];
                 if ui.button("Restaurar aparência").clicked() {
                     self.restore = true
                 }

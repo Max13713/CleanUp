@@ -139,8 +139,8 @@ impl App {
             message = format!("Operações bloqueadas: {e}")
         }
         settings.theme = settings.theme.min(2);
-        settings.scale = settings.scale.clamp(0.8, 1.6);
-        settings.glass = settings.glass.min(2);
+        settings.scale = theme::SCALES[theme::preset(settings.scale)];
+        settings.glass = settings.glass.min(1);
         let records = history(&base).unwrap_or_else(|e| {
             message = e.to_string();
             vec![]
@@ -195,22 +195,11 @@ impl App {
         if self.effect != Some((s.glass, dark)) {
             #[cfg(windows)]
             {
-                use window_vibrancy::*;
-                let _ = clear_acrylic(_frame);
-                let _ = clear_mica(_frame);
-                self.glass_ok = match s.glass {
-                    1 => apply_acrylic(_frame, Some((20, 30, 45, 30))).is_ok(),
-                    2 => apply_mica(_frame, Some(dark)).is_ok(),
-                    _ => false,
-                };
+                self.glass_ok = theme::backdrop(_frame, s.glass == 1, dark);
             }
             self.effect = Some((s.glass, dark))
         }
-        let alpha = if self.glass_ok {
-            s.opacity.max(100)
-        } else {
-            255
-        };
+        let alpha = if self.glass_ok { 183 } else { 255 };
         let bg = theme::palette(ctx, dark, alpha, s.accent);
         ctx.style_mut(|style| {
             style
@@ -243,8 +232,10 @@ impl eframe::App for App {
         titlebar::show(ctx);
         let compact = self.settings.compact
             || (!self.expanded && (self.page == 4 || ctx.screen_rect().width() < 970.));
+        let width = ctx.animate_bool(Id::new("wide"), !compact);
+        let compact = width < 0.85;
         SidePanel::left("nav")
-            .exact_width(if compact { 68. } else { 218. })
+            .exact_width(68. + 150. * width)
             .resizable(false)
             .show(ctx, |ui| {
                 ui.add_space(8.);
@@ -290,9 +281,10 @@ impl eframe::App for App {
                         );
                     let blue = ui.visuals().selection.bg_fill;
                     let selected = self.page == i;
-                    if selected || response.hovered() || response.has_focus() {
+                    let glow = ctx.animate_bool(response.id.with("selected"), selected);
+                    if glow > 0. || response.hovered() || response.has_focus() {
                         let fill = if selected {
-                            blue.gamma_multiply(0.23)
+                            blue.gamma_multiply(0.23 * glow)
                         } else {
                             ui.visuals().widgets.hovered.bg_fill
                         };
