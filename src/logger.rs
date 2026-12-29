@@ -89,3 +89,26 @@ fn collision() -> Result<()> {
     assert_eq!(dir.path().read_dir()?.count(), 4);
     Ok(())
 }
+
+pub(crate) fn diagnostic(
+    stage: &str,
+    destination: &str,
+    path: &Path,
+    error: std::io::Error,
+) -> std::io::Error {
+    let code = error
+        .raw_os_error()
+        .map_or_else(|| "indisponível".into(), |c| c.to_string());
+    let details = if error.to_string().contains("Retornado pelo Windows:") {
+        String::new()
+    } else {
+        format!(
+            " | Esperado: {} | Retornado pelo Windows: indisponível | Código: {code}",
+            path.display()
+        )
+    };
+    crate::invalid(&format!(
+        "Etapa: {stage} | Destino: {destination} | Caminho: {}{details} | Motivo: {error}",
+        path.display()
+    ))
+}

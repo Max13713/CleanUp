@@ -107,6 +107,36 @@ pub struct Job {
     pub stop: AtomicBool,
 }
 impl Job {
+    fn validate_inputs(
+        &self,
+        base: &Path,
+        expected: &[Target],
+        stage: &str,
+    ) -> Result<Vec<Target>> {
+        let config = base.join("config");
+        let all = read_targets(base).map_err(|e| diagnostic(stage, "Configuração", &config, e))?;
+        if all != expected {
+            return Err(diagnostic(
+                stage,
+                "Configuração",
+                &config,
+                invalid("Destinos alterados. Valide os caminhos novamente."),
+            ));
+        }
+        let context = |e| {
+            diagnostic(
+                stage,
+                "Seleção de destinos",
+                &config.join("selection.json"),
+                e,
+            )
+        };
+        if !self.selection_unchanged(base).map_err(context)? {
+            return Err(context(invalid("Seleção alterada. Valide novamente.")));
+        }
+        Ok(all)
+    }
+
     fn selection_unchanged(&self, base: &Path) -> Result<bool> {
         let file = base.join("config").join("selection.json");
         let stored: BTreeSet<String> = if file.try_exists()? {
@@ -127,23 +157,19 @@ impl Job {
     pub fn run(&self, base: &Path, expected: &[Target], send: impl Fn(Event)) -> Result<Outcome> {
         let mut logs = Logs::new(&base.join("logs"), self.mode.label())?;
         let mut stats = Stats::default();
-        let result = read_targets(base).and_then(|all| {
-            if all != expected || !self.selection_unchanged(base)? {
-                return Err(invalid(
-                    "Configuração alterada. Valide os caminhos novamente.",
-                ));
-            }
-            self.execute(&all, &mut logs, &mut stats, send, busy, || {
-                if read_targets(base)? != all || !self.selection_unchanged(base)? {
-                    return Err(invalid("Configuração alterada durante a revisão"));
-                }
-                Ok(())
-            })
-        });
+        let result = self
+            .validate_inputs(base, expected, "Validação inicial")
+            .and_then(|all| {
+                self.execute(&all, &mut logs, &mut stats, send, busy, || {
+                    self.validate_inputs(base, &all, "Revalidação após confirmação")
+                        .map(|_| ())
+                })
+            });
         let status = match result {
             Ok(s) => s.to_owned(),
             Err(e) => {
                 stats.errors += 1;
+                logs.event(&format!("[ERROR] {e}"))?;
                 format!("Interrompida: {e}")
             }
         };
@@ -195,7 +221,9 @@ impl Job {
             };
             let progress = |n| send(Event::Progress(row.path.clone(), i, selected.len(), n, 0));
             progress(0);
-            if running(&t.processes)? {
+            if running(&t.processes)
+                .map_err(|e| diagnostic("Verificação de processos", &t.name, &t.path, e))?
+            {
                 s.ignored += 1;
                 row.status = "Programa aberto".into();
             } else {
@@ -216,7 +244,10 @@ impl Job {
                             s.ignored += 1;
                             s.errors += 1;
                             row.errors = 1;
-                            row.status = format!("Ignorado: {e}")
+                            row.status = format!(
+                                "Ignorado: {}",
+                                diagnostic("Inventário", &t.name, &t.path, e)
+                            )
                         }
                     }
                     Ok(inv) => {
@@ -248,10 +279,17 @@ impl Job {
                         s.links += inv.links;
                         s.errors += row.errors;
                         for err in &inv.errors {
-                            logs.event(&format!("[ERROR] {err}"))?
+                            logs.event(&format!(
+                                "[ERROR] Etapa: Inventário | Destino: {} | {err}",
+                                t.name
+                            ))?
                         }
                         row.status = if self.cancelled() {
                             "Parcial"
+                        } else if row.errors > 0 {
+                            "Inventário com falhas"
+                        } else if row.files == 0 && inv.links == 0 {
+                            "Pasta sem arquivos analisáveis"
                         } else if self.mode.clean {
                             "Revisar"
                         } else {
@@ -299,10 +337,16 @@ impl Job {
                 }
                 Err(e) => {
                     s.errors += 1;
-                    s.bin = format!("Lixeira indisponível • {e}");
+                    s.bin = format!(
+                        "Lixeira indisponível • {}",
+                        diagnostic("Consulta ao Shell", "Lixeira", Path::new(r"C:\"), e)
+                    );
                 }
             }
             logs.event(&s.bin)?;
+        }
+        if self.cancelled() {
+            return Ok("Cancelada");
         }
         if !self.mode.clean {
             return Ok("Simulação concluída");
@@ -330,7 +374,9 @@ impl Job {
                 if self.cancelled() {
                     return Ok("Cancelada");
                 }
-                if running(&t.processes)? {
+                if running(&t.processes)
+                    .map_err(|e| diagnostic("Verificação de processos", &t.name, &t.path, e))?
+                {
                     s.ignored += 1;
                     row.status = "Programa aberto".into();
                     break;
@@ -361,7 +407,10 @@ impl Job {
                     Err(e) => {
                         row.errors += 1;
                         s.errors += 1;
-                        logs.event(&format!("[ERROR] {} | {e}", p.display()))?
+                        logs.event(&format!(
+                            "[ERROR] {}",
+                            diagnostic("Exclusão", &t.name, &p, e)
+                        ))?
                     }
                 }
             }
@@ -382,7 +431,10 @@ impl Job {
                 Ok(()) => s.bin.push_str(" • esvaziada, espaço liberado não medido"),
                 Err(e) => {
                     s.errors += 1;
-                    s.bin.push_str(&format!(" • {e}"))
+                    s.bin.push_str(&format!(
+                        " • {}",
+                        diagnostic("Esvaziamento pelo Shell", "Lixeira", Path::new(r"C:\"), e)
+                    ))
                 }
             }
             logs.event(&s.bin)?;
@@ -534,6 +586,56 @@ fn persisted_selection_with_all_folders_off() -> Result<()> {
         // Reproduce 3.3.0's mixed separator spelling against the same file handle.
         assert!(crate::windows::stamp(&tmp.path().join("config/selection.json")).is_err());
         assert!(crate::windows::stamp(&file).is_ok());
+    }
+    Ok(())
+}
+
+#[test]
+fn malformed_selection_fails_before_inventory_and_logs_context() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let base = temp.path();
+    let dir = base.join("config");
+    std::fs::create_dir(&dir)?;
+    std::fs::write(dir.join("folders.txt"), ORIGINAL)?;
+    std::fs::write(dir.join("selection.json"), "invalid")?;
+    let job = Job {
+        mode: Mode {
+            advanced: true,
+            clean: false,
+        },
+        disabled: BTreeSet::new(),
+        recycle: true,
+        hidden: false,
+        stop: false.into(),
+    };
+    let outcome = job.run(base, &read_targets(base)?, |_| {
+        panic!("Inventário indevido")
+    })?;
+    assert!(outcome.status.starts_with("Interrompida"));
+    assert_eq!(
+        (
+            outcome.stats.found,
+            outcome.stats.deleted,
+            outcome.stats.errors
+        ),
+        (0, 0, 1)
+    );
+    for kind in ["cleanup", "history"] {
+        let log =
+            std::fs::read_to_string(base.join("logs").join(format!("{kind}_{}.log", outcome.id)))?;
+        for field in [
+            "Validação inicial",
+            "Destino: Seleção",
+            "selection.json",
+            "Esperado:",
+            "Retornado pelo Windows:",
+            "Código:",
+            "Motivo:",
+            "Interrompida",
+            "Fim ",
+        ] {
+            assert!(log.contains(field), "{field}")
+        }
     }
     Ok(())
 }

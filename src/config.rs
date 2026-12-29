@@ -136,8 +136,15 @@ pub fn load(base: &Path) -> Result<Vec<Target>> {
     )?)?;
     let file = base.join("config").join(CUSTOM);
     if file.try_exists()? {
-        for l in lines(&fs::read_to_string(file)?) {
-            all.push(parse(l)?)
+        for l in lines(
+            &fs::read_to_string(&file)
+                .map_err(|e| crate::logger::diagnostic("Leitura", "Personalizados", &file, e))?,
+        ) {
+            all.push(
+                parse(l).map_err(|e| {
+                    crate::logger::diagnostic("Validação", "Personalizados", &file, e)
+                })?,
+            )
         }
     }
     Ok(all)

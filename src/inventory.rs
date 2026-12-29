@@ -60,7 +60,8 @@ pub fn scan_until(
                     break;
                 }
                 let p = item?.path();
-                let m = fs::symlink_metadata(&p)?;
+                let m = fs::symlink_metadata(&p)
+                    .map_err(|e| crate::logger::diagnostic("Metadados", "Entrada", &p, e))?;
                 #[cfg(windows)]
                 let link = std::os::windows::fs::MetadataExt::file_attributes(&m) & 0x400 != 0;
                 #[cfg(unix)]
@@ -76,7 +77,10 @@ pub fn scan_until(
                             inv.files.push((p, id));
                             progress(inv.files.len())
                         }
-                        Err(e) => inv.errors.push(format!("{}: {e}", p.display())),
+                        Err(e) => inv.errors.push(
+                            crate::logger::diagnostic("Identidade do arquivo", "Arquivo", &p, e)
+                                .to_string(),
+                        ),
                     }
                 }
             }
@@ -84,7 +88,9 @@ pub fn scan_until(
         };
         let mut visit = visit;
         if let Err(e) = visit() {
-            inv.errors.push(format!("{}: {e}", dir.display()))
+            inv.errors.push(
+                crate::logger::diagnostic("Leitura de diretório", "Subpasta", &dir, e).to_string(),
+            )
         }
     }
     Ok(inv)

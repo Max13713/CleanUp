@@ -1,7 +1,7 @@
 use crate::{Error, Result, config::*, invalid};
 use std::{
     fs::{File, OpenOptions},
-    os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle},
+    os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
     path::{Path, PathBuf},
     ptr::null_mut,
 };
@@ -142,6 +142,14 @@ fn open(path: &Path, delete: bool) -> Result<File> {
     open_checked(path, delete, false)
 }
 fn open_checked(path: &Path, delete: bool, exclusive: bool) -> Result<File> {
+    let expected = format!(r"\\?\{}", path.display());
+    let failure = |reason: &str, actual: &str, code: Option<i32>| {
+        invalid(&format!(
+            "{reason} | Caminho: {} | Esperado: {expected} | Retornado pelo Windows: {actual} | Código: {}",
+            path.display(),
+            code.map_or_else(|| "indisponível".into(), |n| n.to_string())
+        ))
+    };
     let file = OpenOptions::new()
         .access_mode(
             FILE_READ_ATTRIBUTES
@@ -156,24 +164,42 @@ fn open_checked(path: &Path, delete: bool, exclusive: bool) -> Result<File> {
             FILE_SHARE_READ | FILE_SHARE_WRITE
         })
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
-        .open(path)?;
+        .open(path)
+        .map_err(|e| {
+            // Preserve NotFound so the engine can distinguish absent folders.
+            std::io::Error::new(
+                e.kind(),
+                failure(
+                    &format!("Abertura por handle: {e}"),
+                    "indisponível",
+                    e.raw_os_error(),
+                ),
+            )
+        })?;
     let mut buf = vec![0u16; 32768];
     let n = unsafe {
         GetFinalPathNameByHandleW(file.as_raw_handle(), buf.as_mut_ptr(), buf.len() as u32, 0)
     } as usize;
-    let expected: Vec<_> = r"\\?\"
-        .encode_utf16()
-        .chain(path.as_os_str().encode_wide())
-        .collect();
-    if n == 0
-        || n >= buf.len()
-        || !String::from_utf16(&buf[..n])
-            .map_err(|_| invalid("Nome ambíguo"))?
-            .eq_ignore_ascii_case(
-                &String::from_utf16(&expected).map_err(|_| invalid("Nome ambíguo"))?,
-            )
-    {
-        return Err(invalid("Caminho redirecionado ou ambíguo"));
+    if n == 0 {
+        let err = Error::last_os_error();
+        return Err(failure(
+            &format!("GetFinalPathNameByHandleW: {err}"),
+            "indisponível",
+            err.raw_os_error(),
+        ));
+    }
+    if n >= buf.len() {
+        return Err(failure(
+            "Caminho final excede o buffer",
+            "indisponível",
+            None,
+        ));
+    }
+    let actual = String::from_utf16(&buf[..n])
+        .map_err(|_| failure("Nome ambíguo", "UTF-16 inválido", None))?;
+    // Never normalize, canonicalize or resolve user-controlled components here.
+    if path.to_str().is_none() || !actual.eq_ignore_ascii_case(&expected) {
+        return Err(failure("Caminho redirecionado ou ambíguo", &actual, None));
     }
     Ok(file)
 }
