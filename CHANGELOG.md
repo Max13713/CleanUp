@@ -1,6 +1,7 @@
 # Histórico
 ## 3.2.0 — em validação
 - Base de desenvolvimento derivada da 3.1.
+- Ícone oficial multirresolução com transparência.
 
 ## 3.1.0-beta.1 — em validação
 - Motor com seleção independente, simulação avançada e cancelamento cooperativo.

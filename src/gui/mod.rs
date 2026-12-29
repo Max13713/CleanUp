@@ -340,6 +340,7 @@ impl App {
             });
     }
     fn about(&mut self, ui: &mut Ui) {
+        logo(ui, 96.);
         ui.heading("CleanUp 3.2.0");
         ui.label("Utilitário portátil para Windows x64 • Rust • Licença MIT");
         ui.label("Desenvolvido por Max. Interface com egui e eframe. Em validação nativa.");
@@ -385,4 +386,26 @@ fn six_pages_render_without_starting_jobs() {
         assert!(app.work.is_none());
     }
     assert!(!tmp.path().join("logs").exists());
+}
+
+fn logo(ui: &mut Ui, side: f32) {
+    let key = Id::new("cleanup-logo");
+    let texture = ui
+        .ctx()
+        .data_mut(|d| d.get_temp::<TextureHandle>(key))
+        .unwrap_or_else(|| {
+            let icon =
+                eframe::icon_data::from_png_bytes(include_bytes!("../../assets/icon.png")).unwrap();
+            let tex = ui.ctx().load_texture(
+                "logo",
+                ColorImage::from_rgba_unmultiplied(
+                    [icon.width as usize, icon.height as usize],
+                    &icon.rgba,
+                ),
+                TextureOptions::LINEAR,
+            );
+            ui.ctx().data_mut(|d| d.insert_temp(key, tex.clone()));
+            tex
+        });
+    ui.image((texture.id(), vec2(side, side)));
 }
