@@ -1,33 +1,46 @@
-# CleanUp 3.1.0-beta.1
+# CleanUp 3.2.0
 
 Utilitário portátil para Windows 10 e 11 x64 em português brasileiro. **Em validação.** A compilação cruzada foi concluída. Ainda faltam testes nativos em Windows, inclusive NTFS, bloqueios, DPI, transparência e drivers. Até lá, use apenas uma máquina de testes com dados fictícios.
 
 ## Primeira execução
 
-Extraia o ZIP inteiro para uma pasta local gravável fora dos destinos de limpeza. Abra **CleanUp.exe** como usuário comum. Não há agendamento, elevação automática nem limpeza ao iniciar ou sair. O programa cria a configuração oficial se ausente e a pasta de logs quando uma operação precisa dela.
+Extraia o ZIP inteiro para uma pasta local gravável fora dos destinos de limpeza. Abra **CleanUp.exe** como usuário comum. A limpeza de caches é manual, sem agendamento ou elevação automática. O programa cria a configuração oficial se ausente e a pasta de logs quando uma operação precisa dela.
 
 A interface usa egui/eframe e OpenGL via glow. Requer driver gráfico compatível. As importações diretas do executável são DLLs do Windows. Não requer Rust, PowerShell, BAT, WebView2 ou .NET. Para abrir relatórios e pastas utiliza o Bloco de Notas e o Explorador do Windows.
 
-## Da versão 3.0 para a 3.1
+## Uso da versão 3.2
 
-O console deu lugar à janela gráfica. Foram acrescentados simulação avançada, seleção individual, cancelamento, gráficos e preferências locais. Para migrar, com o aplicativo fechado, copie os logs anteriores para logs/ e os cadastros para config/custom_folders.txt. Preserve uma cópia de segurança. Não transporte executáveis antigos para a nova pasta.
+- **Visão geral** mostra armazenamento, a última simulação e estatísticas baseadas nos registros disponíveis. O espaço recuperável pode mudar depois da análise.
+- **Limpeza** oferece simulação e limpeza nos modos normal e avançado. Somente o avançado inclui CrashDumps. A política NVIDIA permanece inalterada. Durante o inventário o total é desconhecido. Acompanhe o destino atual, os contadores e o resultado final.
+- **Gerenciar caminhos** permite pesquisar, validar, selecionar ou desativar destinos. Restaurar a seleção ativa os oficiais e desativa os personalizados.
+- **Configurações** reúne Geral, Aparência, Limpeza, Notificações, Histórico, Segurança e Atualizações. **Sobre** abre a documentação local.
+- O botão de navegação alterna a largura da barra lateral. A barra de título personalizada permite arrastar, maximizar por duplo clique, minimizar e fechar. O suporte a Snap e à acessibilidade precisa de verificação nativa.
 
-- **Visão geral** mostra unidades fixas locais, espaço real, potencial da última simulação concluída e histórico de exclusões. O seletor altera o gráfico da unidade. As análises e totais históricos abrangem todas as unidades. O potencial pode estar desatualizado.
-- **Limpeza** oferece simulação e limpeza em modo normal ou avançado. O normal inclui até 15 caminhos oficiais mais os personalizados normais ativos. O avançado inclui também CrashDumps e os demais avançados ativos. As duas simulações preservam os arquivos. Dumps podem ser úteis para diagnóstico.
-- **Gerenciar caminhos** permite pesquisar, filtrar e alterar a seleção. Restaurar padrão reativa os 16 oficiais e desativa os personalizados. As definições oficiais permanecem protegidas.
-- **Histórico** lê os pares cleanup_DATA_HORA.log e history_DATA_HORA.log da 3.0 e 3.1. Filtre pelo início da data, tipo, status ou texto. Consulte o detalhe ou exporte para um arquivo novo em CSV, TXT ou JSON. Registros sem resumo são incompletos e não entram no total liberado. Logs contêm caminhos pessoais e ficam no computador.
-- **Configurações** permite escolher tema automático, claro ou escuro, cor, animações, escala e fundo. Acrylic e Mica dependem do Windows e da composição gráfica. Mica reflete o papel de parede. A intensidade de desfoque é controlada pelo sistema. Ajuste a opacidade do fundo quando disponível. Se o efeito falhar, use o fundo sólido.
-- **Sobre** dá acesso à documentação e à licença.
+## Preferências e privacidade
+
+A aparência pode seguir o sistema ou usar tema claro ou escuro. O fundo sólido é a alternativa quando Acrylic ou Mica não está disponível. O Windows controla o desfoque. Cor, escala e animações são ajustáveis. A opção de arquivos ocultos acrescenta nomes ao log detalhado sem mudar o inventário.
+
+Em Geral, o início com Windows grava a entrada CleanUpPortable em HKCU na chave Run do usuário. Desative antes de mover o executável. A bandeja e a inicialização são opcionais e vêm desativadas. Use Encerrar no menu da bandeja para sair. Iniciar o aplicativo nunca inicia a limpeza de caches. Apenas uma instância é a preferência inicial.
+
+A consulta de atualizações usa a API pública do GitHub, sob demanda ou ao abrir se habilitada. Consulta até 100 publicações e permite incluir pré-lançamentos. O GitHub recebe metadados normais de conexão, como o endereço IP. Sem telemetria, envio de logs, download ou instalação automática.
+
+## Histórico e retenção
+
+Cada operação cria um par em `logs/` com o mesmo identificador de data e hora e sufixo em caso de colisão. Em **Configurações → Histórico**, pesquise por nome ou abra o calendário, clique no mês para escolher outro e filtre por ano, mês ou dia. Abra o nome para ler, copiar ou exportar. Os arquivos podem conter caminhos pessoais.
+
+A retenção vem desligada. Se confirmada, verifica pares ao abrir e periodicamente a cada seis horas enquanto o aplicativo estiver em execução e livre. O corte usa a data local menos a quantidade de dias, semanas ou meses civis. Um mês antes de 31 de março é o último dia de fevereiro. O dia do corte é preservado. A remoção manual de antigos ou de todos os pares exige prévia e confirmação e independe dos filtros. Pares incompletos, links e conteúdo não reconhecido são preservados. A exclusão dos dois arquivos não é atômica. Confira falhas parciais. O painel reflete somente os registros disponíveis.
+
+Extraia em uma pasta de testes separada. Guarde uma cópia de config e logs antes de migrar. Os campos anteriores de preferências são lidos com padrões para os novos campos. Para voltar à 3.1, use a cópia anterior e o executável correspondente.
 
 ## Segurança
 
-**Excluir é permanente, inclusive nas subpastas.** Simule primeiro. Feche os programas associados. Revise a tabela e digite o caminho expandido de cada destino personalizado solicitado e depois SIM. Não há exclusão de diretórios. Cancelar interrompe novas exclusões assim que possível. Não recupera arquivos já removidos. Espere o resumo antes de fechar.
+**Excluir é permanente, inclusive nas subpastas.** Simule primeiro. Feche os programas associados. Revise o inventário no diálogo, autorize cada personalizado individualmente e confirme a exclusão. Cancelar é a opção inicial. A autorização vale apenas para aquela operação. Não há exclusão de diretórios. Cancelar interrompe novas exclusões assim que possível. Não recupera arquivos já removidos. Espere o resumo antes de fechar.
 
 O inventário verifica ancestrais, links, junctions, identidade e volume. A remoção usa o mesmo handle validado e confere os processos novamente. Falhas de acesso, arquivos em uso e alterações concorrentes podem impedir operações. As verificações reduzem riscos sem tornar o sistema de arquivos imutável. Sem o par inicial de logs a operação é bloqueada. O espaço liberado é estimado pelo tamanho lógico dos arquivos excluídos.
 
 ## Caminhos personalizados
 
-Em Gerenciar caminhos, escolha Adicionar. Selecione uma pasta de cache específica em unidade local fixa. Informe nome, processos sem .exe separados por ponto e vírgula e modo. O padrão é avançado. Analise a prévia, digite CADASTRAR e SIM e salve. Remover apaga somente o cadastro. Nunca cadastre uma pasta com documentos ou arquivos pessoais.
+Em Gerenciar caminhos, escolha Adicionar. Selecione uma pasta de cache específica em unidade local fixa. Informe nome, processos sem .exe separados por ponto e vírgula e modo. O padrão é avançado. Confira a prévia com subpastas e confirme uma vez. Os processos são opcionais. Renomear dispensa confirmação. Remover apaga somente o cadastro. Nunca cadastre uma pasta com documentos ou arquivos pessoais.
 
 O formato UTF-8 é Nome|Caminho|Processos|Avancado. Mantenha intacto config/folders.txt. A lista oficial é comparada com a referência incorporada. Caminhos sobrepostos, raízes, diretórios protegidos e caminhos ambíguos são bloqueados. Configurações inválidas podem exigir correção manual com o programa fechado. Não execute duas instâncias para editar simultaneamente.
 
@@ -35,13 +48,13 @@ Os cadastros, preferências e seleção ficam em config/custom_folders.txt, conf
 
 ## Desenvolvimento e testes
 
-Use Rust 1.101.0 com o alvo x86_64-pc-windows-gnu e MinGW-w64, incluindo windres. Na nuvem, execute primeiro `source /workspace/cleanup-rust.env`.
+Use Rust 1.101.0 com o alvo x86_64-pc-windows-gnu e MinGW-w64, incluindo windres, além de CMake e ferramentas C para as dependências TLS. Na nuvem, execute primeiro `source /workspace/cleanup-rust.env`.
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
-cargo clippy --locked --target x86_64-pc-windows-gnu --all-targets -- -D warnings
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo clippy --locked --workspace --target x86_64-pc-windows-gnu --all-targets -- -D warnings
 cargo test --locked --target x86_64-pc-windows-gnu --no-run
 cargo build --locked --release --target x86_64-pc-windows-gnu
 ```

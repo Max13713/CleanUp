@@ -11,7 +11,10 @@
 - Preserve arquivos históricos e não reescreva o histórico. Não faça merge na main nem publique releases sem autorização do responsável.
 - Não versione logs, configurações pessoais, executáveis novos ou artefatos de compilação. Mantenha a distribuição 3.0.0 histórica intacta.
 
-## Interface 3.1
+## Interface 3.2
 - Mantenha a interface em português brasileiro e o motor separado do egui. Exclusões passam pelo motor, com revisão e confirmação individual de personalizados no mesmo modal, sem digitação.
 - Preserve os formatos de log 3.0 e os 16 destinos. Não inclua dados pessoais nos pacotes. Teste cancelamento e simulação avançada em isolamento.
 - Verifique o subsistema Windows GUI e a presença do ícone. Classifique a versão como em validação até concluir os testes nativos.
+- Na GUI, use uma revisão por inventário sem exigir SIM, CADASTRAR ou redigitação de caminhos. Não reutilize autorizações.
+- Preserve retenção, início com Windows, bandeja e consultas automáticas como opções desativadas de fábrica. Teste pares incompletos, bloqueados, links e limites de calendário em diretórios temporários.
+- Registre capturas separadamente dos fontes. Valide temas, controles, bandeja, DPI e comportamento de fechamento em Windows antes de classificar a versão como estável.

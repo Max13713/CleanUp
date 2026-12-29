@@ -1,6 +1,7 @@
 # Histórico
 ## 3.2.0 — em validação
 - Base de desenvolvimento derivada da 3.1.
+- Documentação de operação, privacidade, migração, retenção e validação Windows.
 - Testes de regressão para preferências 3.1, datas, arquivos em uso, pares incompletos e links. Ajustes de contraste, bandeja e seleção.
 - Consulta opcional de versões estáveis e de pré-lançamento pelo GitHub.
 - Avisos de conclusão opcionais sem deslocar a interface.
