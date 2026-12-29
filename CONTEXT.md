@@ -1,5 +1,9 @@
 # Decisões da migração
 
+## Experimento isolado de IA
+
+A branch experimental/ai-lab parte de b3fed65. O pacote lab usa seu próprio Cargo.lock e não chama o motor. Use somente os pesos com hash conferido e mantenha relatórios, binários e modelos fora do Git. Valide inferência e uso de GPU em hardware compatível antes de qualquer integração.
+
 A referência é o commit 6086000, tag local v2.3.1. O responsável relatou validação de simulação e limpeza normal no Windows para essa versão. Isso não valida o código novo.
 
 A configuração original é comparada em tempo de execução com as linhas ativas da cópia legada incorporada no binário. A lista de caminhos avulsa é apenas histórica. Os cadastros flexíveis ficam separados, são avançados por padrão e exigem confirmação individual na limpeza.

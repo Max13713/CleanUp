@@ -1,5 +1,11 @@
 # Histórico
 
+## CleanUp AI Lab 0.1.0 — experimental
+
+- Adiciona 600 casos sintéticos, regras Rust, verificação de GGUF e comparação local via llama.cpp.
+- Inclui painel, relatórios HTML, CSV e JSON e empacotamento para Windows x64.
+- A validação nativa de Windows, dos pesos e dos aceleradores permanece pendente.
+
 ## 3.3.1 — em validação
 - Caminhos nativos na leitura e revalidação de selection.json e na configuração das pastas.
 - Logs com contexto de falha e identificação de inventários sem arquivos analisáveis.

@@ -1,5 +1,9 @@
 # CleanUp 3.3.1
 
+## Laboratório experimental
+
+O [CleanUp AI Lab 0.1.0](lab/README.md) tem compilação própria e usa apenas cenários fictícios. A versão 3.3.1 permanece independente do laboratório.
+
 Utilitário portátil para Windows 10 e 11 x64 em português brasileiro. **Em validação.** A compilação cruzada foi concluída. Ainda faltam testes nativos em Windows, inclusive NTFS, bloqueios, DPI, transparência e drivers. Até lá, use apenas uma máquina de testes com dados fictícios.
 
 ## Primeira execução
