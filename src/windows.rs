@@ -198,7 +198,7 @@ fn open_checked(path: &Path, delete: bool, exclusive: bool) -> Result<File> {
     let actual = String::from_utf16(&buf[..n])
         .map_err(|_| failure("Nome ambíguo", "UTF-16 inválido", None))?;
     // Never normalize, canonicalize or resolve user-controlled components here.
-    if path.to_str().is_none() || !actual.eq_ignore_ascii_case(&expected) {
+    if path.to_str().is_none() || !matches_handle_path(&expected, &actual) {
         return Err(failure("Caminho redirecionado ou ambíguo", &actual, None));
     }
     Ok(file)

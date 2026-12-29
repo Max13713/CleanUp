@@ -19,23 +19,28 @@ pub fn query() -> Result<Snapshot> {
         ..Default::default()
     };
     unsafe {
-        if GetDriveTypeW(ROOT) != 3
-            || GetVolumeInformationW(
-                ROOT,
-                std::ptr::null_mut(),
-                0,
-                &mut volume,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                0,
-            ) == 0
-        {
+        if GetDriveTypeW(ROOT) != 3 {
             return Err(invalid("Volume fixo C: indisponível"));
         }
+        if GetVolumeInformationW(
+            ROOT,
+            std::ptr::null_mut(),
+            0,
+            &mut volume,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            0,
+        ) == 0
+        {
+            return Err(std::io::Error::last_os_error());
+        }
         let hr = SHQueryRecycleBinW(ROOT, &mut data);
-        if hr != 0 || data.i64Size < 0 || data.i64NumItems < 0 {
-            return Err(invalid(&format!("Inventário indisponível • Shell {hr:#x}")));
+        if hr != 0 {
+            return Err(invalid(&format!("SHQueryRecycleBinW • HRESULT {hr:#010x}")));
+        }
+        if data.i64Size < 0 || data.i64NumItems < 0 {
+            return Err(invalid("Contagem ou tamanho inválido retornado pelo Shell"));
         }
     }
     Ok(Snapshot {

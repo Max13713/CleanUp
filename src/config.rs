@@ -160,3 +160,30 @@ pub fn save(base: &Path, custom: &[Target]) -> Result<()> {
     tmp.persist(base.join("config").join(CUSTOM))?;
     Ok(())
 }
+
+// Keep the exact Windows spelling, including separators and namespace prefix.
+#[cfg(any(windows, test))]
+pub(crate) fn matches_handle_path(expected: &str, actual: &str) -> bool {
+    expected.eq_ignore_ascii_case(actual)
+}
+
+#[test]
+fn strict_comparison_reproduces_mixed_separator_failure() {
+    let actual = r"\\?\C:\CleanUp\config\selection.json";
+    assert!(!matches_handle_path(
+        r"\\?\C:\CleanUp\config/selection.json",
+        actual
+    ));
+    assert!(matches_handle_path(
+        r"\\?\C:\CleanUp\config\selection.json",
+        actual
+    ));
+    assert!(!matches_handle_path(
+        r"\\?\C:\CleanUp\other\selection.json",
+        actual
+    ));
+    assert!(!matches_handle_path(
+        r"\\?\C:\CleanUp\other\..\config\selection.json",
+        actual
+    ));
+}
