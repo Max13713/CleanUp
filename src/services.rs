@@ -187,8 +187,7 @@ pub fn total(records: &[Record]) -> u64 {
     records
         .iter()
         .filter(|r| r.status != "Incompleta" && !r.mode.to_uppercase().starts_with("SIM"))
-        .map(|r| r.freed)
-        .sum()
+        .fold(0, |sum, r| sum.saturating_add(r.freed))
 }
 pub fn drives() -> Vec<(String, u64, u64)> {
     #[cfg(windows)]
@@ -224,16 +223,7 @@ pub fn open(p: &Path) -> Result<()> {
         if !p.try_exists()? {
             return Err(invalid("Arquivo indisponível"));
         }
-        let dir = p.is_dir();
-        if dir {
-            cleanup::windows::guard(p)?;
-        } else {
-            cleanup::windows::stamp(p)?;
-        }
-        std::process::Command::new(if dir { "explorer.exe" } else { "notepad.exe" })
-            .arg(p)
-            .spawn()?;
-        Ok(())
+        cleanup::windows::show_local(p)
     }
     #[cfg(not(windows))]
     {

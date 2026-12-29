@@ -239,3 +239,25 @@ pub fn remove(path: &Path, expected: [u64; 4]) -> Result<()> {
     }
     Ok(())
 }
+
+pub fn show_local(path: &Path) -> Result<()> {
+    let windows = known(FOLDERID_Windows)?;
+    let dir = path.is_dir();
+    let _locks = guard(if dir {
+        path
+    } else {
+        path.parent().ok_or(invalid("Sem diretório"))?
+    })?;
+    if !dir {
+        stamp(path)?;
+    }
+    let command = if dir {
+        "explorer.exe"
+    } else {
+        "System32\\notepad.exe"
+    };
+    std::process::Command::new(windows.join(command))
+        .arg(path)
+        .spawn()?;
+    Ok(())
+}

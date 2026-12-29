@@ -159,7 +159,7 @@ impl Job {
                 match scan_until(
                     &t.path,
                     |n| {
-                        if n % 100 == 0 {
+                        if n == 1 || n % 100 == 0 {
                             progress(n)
                         }
                     },
@@ -248,7 +248,7 @@ impl Job {
                     row.status = "Programa aberto".into();
                     break;
                 }
-                if j % 25 == 0 || j + 1 == row.files {
+                if row.files <= 100 || j % 25 == 0 || j + 1 == row.files {
                     send(Event::Progress(
                         row.path.clone(),
                         i,
@@ -337,6 +337,48 @@ mod tests {
         )?;
         assert_eq!((stats.found, stats.deleted), (15, 0));
         assert!(all.iter().all(|t| t.path.join("sample").exists()));
+        Ok(())
+    }
+
+    #[test]
+    fn custom_confirmation_and_partial_stop() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let mut all = official(ORIGINAL)?;
+        let mut t = parse("Fictício|sample||true")?;
+        t.path = temp.path().join("sample");
+        std::fs::create_dir(&t.path)?;
+        for name in ["a", "b", "c"] {
+            std::fs::write(t.path.join(name), "abc")?
+        }
+        let job = Job {
+            mode: Mode {
+                advanced: true,
+                clean: true,
+            },
+            disabled: all.iter().map(|t| t.raw.clone()).collect(),
+            stop: false.into(),
+        };
+        all.push(t);
+        let mut logs = Logs::new(&temp.path().join("logs"), "test")?;
+        for (valid, expected) in [(false, 0), (true, 1)] {
+            let mut s = Stats::default();
+            let status = job.execute(
+                &all,
+                &mut logs,
+                &mut s,
+                |ev| match ev {
+                    Event::Review(paths, tx) => tx
+                        .send((if valid { paths } else { vec![] }, "SIM".into()))
+                        .unwrap(),
+                    Event::Progress(_, _, _, 2, 3) => job.stop.store(true, Ordering::Release),
+                    _ => (),
+                },
+                |_| Ok(false),
+            )?;
+            assert_eq!(status, "Cancelada");
+            assert_eq!(s.deleted, expected);
+            assert_eq!(all[16].path.read_dir()?.count(), 3 - expected);
+        }
         Ok(())
     }
 }
