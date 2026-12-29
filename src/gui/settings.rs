@@ -265,6 +265,12 @@ impl App {
             2 => {
                 toggle(
                     ui,
+                    "Listar arquivos ocultos",
+                    "Inclui os nomes no log detalhado sem mudar os destinos.",
+                    &mut s.hidden,
+                );
+                toggle(
+                    ui,
                     "Análise avançada por padrão",
                     "Inclui CrashDumps na simulação iniciada pela Visão geral.",
                     &mut s.advanced,

@@ -1,11 +1,11 @@
 use super::*;
-fn metric(ui: &mut Ui, title: &str, value: String) {
+pub(super) fn metric(ui: &mut Ui, title: &str, value: String) {
     card(ui, |ui| {
         ui.label(RichText::new(title).size(13.));
         ui.label(RichText::new(value).size(22.).strong());
     })
 }
-fn short(n: u64) -> String {
+pub(super) fn short(n: u64) -> String {
     size(n).split(" (").next().unwrap().into()
 }
 impl App {

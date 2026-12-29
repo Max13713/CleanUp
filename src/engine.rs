@@ -33,18 +33,25 @@ pub enum Event {
     Progress(String, usize, usize, usize, usize),
     Row(Row),
     Review(Vec<String>, std::sync::mpsc::Sender<Vec<String>>),
-    Done(String),
+    Counters(usize, u64),
+    Done(Result<Outcome>),
 }
 #[derive(Default)]
-struct Stats {
-    found: usize,
-    bytes: u64,
-    deleted: usize,
-    freed: u64,
-    ignored: usize,
-    missing: usize,
-    links: usize,
-    errors: usize,
+pub struct Stats {
+    pub found: usize,
+    pub bytes: u64,
+    pub deleted: usize,
+    pub freed: u64,
+    pub ignored: usize,
+    pub missing: usize,
+    pub links: usize,
+    pub errors: usize,
+}
+pub struct Outcome {
+    pub status: String,
+    pub stats: Stats,
+    pub id: String,
+    pub mode: Mode,
 }
 impl Stats {
     fn summary(&self) -> String {
@@ -94,13 +101,14 @@ pub fn busy(names: &[String]) -> Result<bool> {
 pub struct Job {
     pub mode: Mode,
     pub disabled: BTreeSet<String>,
+    pub hidden: bool,
     pub stop: AtomicBool,
 }
 impl Job {
     fn cancelled(&self) -> bool {
         self.stop.load(Ordering::Acquire)
     }
-    pub fn run(&self, base: &Path, expected: &[Target], send: impl Fn(Event)) -> Result<String> {
+    pub fn run(&self, base: &Path, expected: &[Target], send: impl Fn(Event)) -> Result<Outcome> {
         let mut logs = Logs::new(&base.join("logs"), self.mode.label())?;
         let mut stats = Stats::default();
         let result = read_targets(base).and_then(|all| {
@@ -123,9 +131,19 @@ impl Job {
                 format!("Interrompida: {e}")
             }
         };
+        let status = if stats.errors > 0 && status.ends_with("concluída") {
+            format!("{status} com falhas")
+        } else {
+            status
+        };
         let summary = format!("{status}\n{}", stats.summary());
         logs.finish(&summary)?;
-        Ok(summary)
+        Ok(Outcome {
+            status,
+            stats,
+            id: logs.id,
+            mode: self.mode,
+        })
     }
     fn execute(
         &self,
@@ -183,6 +201,23 @@ impl Job {
                         }
                     }
                     Ok(inv) => {
+                        if self.hidden {
+                            for (p, _) in &inv.files {
+                                #[cfg(windows)]
+                                let hidden = {
+                                    use std::os::windows::fs::MetadataExt;
+                                    std::fs::symlink_metadata(p)
+                                        .is_ok_and(|m| m.file_attributes() & 2 != 0)
+                                };
+                                #[cfg(not(windows))]
+                                let hidden = p
+                                    .file_name()
+                                    .is_some_and(|n| n.to_string_lossy().starts_with('.'));
+                                if hidden {
+                                    logs.event(&format!("[INFO] Oculto | {}", p.display()))?
+                                }
+                            }
+                        }
                         row.files = inv.files.len();
                         row.bytes = inv.bytes;
                         row.errors = inv.errors.len();
@@ -256,6 +291,7 @@ impl Job {
                     break;
                 }
                 if row.files <= 100 || j % 25 == 0 || j + 1 == row.files {
+                    send(Event::Counters(s.deleted, s.freed));
                     send(Event::Progress(
                         row.path.clone(),
                         i,
@@ -314,6 +350,7 @@ mod tests {
         let mut job = Job {
             mode: Mode::default(),
             disabled: BTreeSet::new(),
+            hidden: false,
             stop: false.into(),
         };
         for (advanced, expected) in [(false, 12), (true, 13)] {
@@ -365,6 +402,7 @@ mod tests {
                 clean: true,
             },
             disabled: all.iter().map(|t| t.raw.clone()).collect(),
+            hidden: false,
             stop: false.into(),
         };
         all.push(t);

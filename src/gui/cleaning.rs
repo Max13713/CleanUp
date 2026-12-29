@@ -3,6 +3,8 @@ use cleanup::engine::Event;
 pub(super) struct Work {
     job: Arc<Job>,
     rx: mpsc::Receiver<Event>,
+    counters: (usize, u64),
+    closing: bool,
     start: Instant,
     progress: (String, usize, usize, usize, usize),
 }
@@ -20,6 +22,7 @@ impl App {
         let job = Arc::new(Job {
             mode,
             disabled: self.disabled.clone(),
+            hidden: self.settings.hidden,
             stop: false.into(),
         });
         let (tx, rx) = mpsc::channel();
@@ -32,17 +35,18 @@ impl App {
                 let _ = tx.send(ev);
                 ctx.request_repaint()
             });
-            let _ = tx.send(Event::Done(
-                result.unwrap_or_else(|e| format!("Operação interrompida: {e}")),
-            ));
+            let _ = tx.send(Event::Done(result));
             ctx.request_repaint();
         });
         self.page = 1;
         self.message.clear();
         self.rows.clear();
+        self.outcome = None;
         self.work = Some(Work {
             job,
             rx,
+            counters: (0, 0),
+            closing: false,
             start: Instant::now(),
             progress: Default::default(),
         })
@@ -52,14 +56,17 @@ impl App {
         ctx.request_repaint_after(Duration::from_millis(150));
         if ctx.input(|i| i.viewport().close_requested()) {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-            w.job.stop.store(true, Ordering::Release);
-            self.message = "Cancelando. Aguarde o resumo e feche novamente.".into();
+            if self.review.is_some() {
+                self.review = None;
+            } else {
+                w.closing = true;
+            }
         }
         loop {
             let ev = match w.rx.try_recv() {
                 Ok(v) => v,
                 Err(mpsc::TryRecvError::Empty) => break,
-                _ => Event::Done("Tarefa interrompida".into()),
+                _ => Event::Done(Err(cleanup::invalid("Tarefa interrompida"))),
             };
             match ev {
                 Event::Row(r) => {
@@ -78,9 +85,13 @@ impl App {
                         tx,
                     })
                 }
+                Event::Counters(n, b) => w.counters = (n, b),
                 Event::Done(text) => {
                     self.calendar.files = None;
-                    self.message = text;
+                    match text {
+                        Ok(o) => self.outcome = Some(o),
+                        Err(e) => self.message = format!("Interrompida • {e}"),
+                    };
                     self.review = None;
                     self.work = None;
                     self.drives = drives();
@@ -93,47 +104,126 @@ impl App {
         }
     }
     pub(super) fn cleaning(&mut self, ui: &mut Ui) {
-        if let Some(w) = &self.work {
-            let (path, i, n, j, m) = &w.progress;
-            ui.label(format!(
-                "{}   •   {} s   •   {} arquivos",
-                w.job.mode.label(),
-                w.start.elapsed().as_secs(),
-                j
-            ));
-            ui.label(path);
-            let f = *j as f32 / (*m).max(1) as f32;
-            ui.add(
-                ProgressBar::new((*i as f32 + if *m == 0 { 0. } else { f }) / (*n).max(1) as f32)
-                    .text(format!("Destino {} de {n}", i + 1)),
-            );
-            if *m == 0 {
-                ui.horizontal(|ui| {
-                    if self.review.is_none() {
-                        ui.spinner();
-                    }
-                    ui.label("Inventário • total conhecido ao fim da análise");
-                });
-            } else {
-                ui.add(ProgressBar::new(f).text(format!("{j} de {m}")));
+        use pages::{metric, short};
+        if let Some(w) = &mut self.work {
+            let (path, i, n, j, m) = w.progress.clone();
+            card(ui, |ui| {
+                ui.heading(format!(
+                    "{}   •   {} s",
+                    w.job.mode.label(),
+                    w.start.elapsed().as_secs()
+                ));
+                ui.label(path);
+                if n > 0 {
+                    ui.add(
+                        ProgressBar::new(i as f32 / n as f32)
+                            .text(format!("Destino {} de {n}", i + 1)),
+                    );
+                }
+                if m == 0 {
+                    ui.horizontal(|ui| {
+                        if self.review.is_none() {
+                            ui.spinner();
+                        }
+                        ui.label(format!("Inventário   •   {j} arquivos nesta pasta"));
+                    });
+                } else {
+                    ui.add(
+                        ProgressBar::new(j.saturating_sub(1) as f32 / m as f32)
+                            .text(format!("Processando {j} de {m}")),
+                    );
+                }
+                ui.label(format!(
+                    "Analisados   {}   •   {}",
+                    self.rows.iter().map(|r| r.files).sum::<usize>(),
+                    short(self.rows.iter().map(|r| r.bytes).sum())
+                ));
+                if w.job.mode.clean {
+                    ui.label(format!(
+                        "Excluídos   {}   •   {} liberados (estimativa)",
+                        w.counters.0,
+                        short(w.counters.1)
+                    ));
+                    ui.weak("Cancelar não recupera os arquivos já removidos.");
+                }
+                if ui.button("Cancelar operação").clicked() {
+                    w.job.stop.store(true, Ordering::Release)
+                }
+            });
+            if w.closing && self.review.is_none() {
+                Modal::new(Id::new("wait")).show(ui.ctx(),|ui|{
+ui.heading("Operação em andamento");
+ui.label("O cancelamento preserva os itens restantes. Arquivos excluídos não serão recuperados.");
+if ui.button("Aguardar").clicked(){w.closing=false}
+if ui.button("Cancelar operação").clicked(){w.job.stop.store(true,Ordering::Release);w.closing=false}
+});
             }
-            if ui.button("Cancelar operação").clicked() {
-                w.job.stop.store(true, Ordering::Release)
+        } else if let Some(o) = &self.outcome {
+            ui.heading(&o.status);
+            ui.label(o.mode.label());
+            let s = &o.stats;
+            ui.columns(3, |c| {
+                metric(
+                    &mut c[0],
+                    "Analisados",
+                    format!("{}  ·  {}", s.found, short(s.bytes)),
+                );
+                metric(
+                    &mut c[1],
+                    "Excluídos • espaço estimado",
+                    format!("{}  ·  {}", s.deleted, short(s.freed)),
+                );
+                metric(&mut c[2], "Falhas", s.errors.to_string());
+            });
+            ui.label(format!(
+                "{} links ignorados   •   {} ausentes   •   {} ignorados",
+                s.links, s.missing, s.ignored
+            ));
+            let back = ui
+                .horizontal(|ui| {
+                    let back = primary(ui, "Voltar");
+                    if ui.button("Abrir log").clicked()
+                        && let Err(e) = open(&self.base.join(format!("logs/cleanup_{}.log", o.id)))
+                    {
+                        self.message = e.to_string()
+                    }
+                    back
+                })
+                .inner;
+            if back {
+                self.outcome = None;
+                self.rows.clear();
+                return;
             }
         } else {
-            ui.add_enabled_ui(!self.blocked, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    for clean in [false, true] {
-                        for advanced in [false, true] {
-                            let mode = Mode { clean, advanced };
-                            if ui.button(mode.label()).clicked() {
-                                self.start(ui.ctx(), mode);
+            ui.add_enabled_ui(!self.blocked && !self.maintaining(), |ui| {
+                ui.columns(2, |cols| {
+                    for (idx, col) in cols.iter_mut().enumerate() {
+                        let clean = idx == 1;
+                        card(col, |ui| {
+                            ui.heading(if clean { "Preparar limpeza" } else { "Simular" });
+                            ui.label(if clean {
+                                "Revise o inventário antes da exclusão permanente."
+                            } else {
+                                "Confira o espaço ocupado sem excluir arquivos."
+                            });
+                            ui.add_space(12.);
+                            for advanced in [false, true] {
+                                let mode = Mode { clean, advanced };
+                                if if !clean && advanced == self.settings.advanced {
+                                    primary(ui, mode.label())
+                                } else {
+                                    ui.button(mode.label()).clicked()
+                                } {
+                                    self.start(ui.ctx(), mode);
+                                }
                             }
-                        }
+                        });
                     }
                 });
             });
-            ui.weak("O modo avançado inclui CrashDumps. A simulação preserva todos os arquivos.");
+            ui.weak("CrashDumps participa apenas do modo avançado. Aplicativos abertos são preservados.");
+            return;
         }
         ScrollArea::both().max_height(320.).show(ui, |ui| {
             Grid::new("results").striped(true).show(ui, |ui| {
