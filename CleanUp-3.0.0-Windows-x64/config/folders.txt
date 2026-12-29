@@ -21,3 +21,4 @@ VS Code Cache|%APPDATA%\Code\Cache|Code|false
 Steam HTML Cache|%LOCALAPPDATA%\Steam\htmlcache|steam;steamwebhelper|false
 
 CrashDumps|%LOCALAPPDATA%\CrashDumps||true
+
