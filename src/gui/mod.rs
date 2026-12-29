@@ -9,6 +9,7 @@ use std::{
 mod cleaning;
 mod pages;
 mod paths;
+mod theme;
 const NAV: [&str; 6] = [
     "Visão geral",
     "Limpeza",
@@ -179,36 +180,12 @@ impl App {
             }
             self.effect = Some((s.glass, dark))
         }
-        let mut v = if dark {
-            Visuals::dark()
-        } else {
-            Visuals::light()
-        };
-        let [r, g, b] = s.accent;
-        v.selection.bg_fill = Color32::from_rgb(r, g, b);
-        v.panel_fill = if dark {
-            Color32::from_rgb(20, 29, 45)
-        } else {
-            Color32::WHITE
-        };
-        v.window_fill = v.panel_fill;
-        v.widgets.inactive.bg_fill = if dark {
-            Color32::from_rgb(36, 49, 70)
-        } else {
-            Color32::from_rgb(226, 234, 248)
-        };
-        v.widgets.inactive.weak_bg_fill = v.widgets.inactive.bg_fill;
-        v.override_text_color = Some(if dark {
-            Color32::from_rgb(228, 236, 250)
-        } else {
-            Color32::from_rgb(30, 44, 68)
-        });
         let alpha = if self.glass_ok {
             s.opacity.max(100)
         } else {
             255
         };
-        ctx.set_visuals(v);
+        let bg = theme::palette(ctx, dark, alpha, s.accent);
         ctx.style_mut(|style| {
             style
                 .text_styles
@@ -223,11 +200,7 @@ impl App {
         if (ctx.zoom_factor() - s.scale).abs() > 0.01 {
             ctx.set_zoom_factor(s.scale)
         }
-        if dark {
-            Color32::from_rgba_unmultiplied(10, 17, 30, alpha)
-        } else {
-            Color32::from_rgba_unmultiplied(241, 246, 253, alpha)
-        }
+        bg
     }
 }
 impl eframe::App for App {
@@ -356,8 +329,9 @@ impl App {
 }
 fn card(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
     Frame::new()
-        .fill(ui.visuals().panel_fill)
-        .corner_radius(14)
+        .fill(ui.visuals().faint_bg_color)
+        .stroke(ui.visuals().window_stroke)
+        .corner_radius(10)
         .inner_margin(18)
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
@@ -366,9 +340,13 @@ fn card(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
 }
 fn primary(ui: &mut Ui, label: &str) -> bool {
     ui.add(
-        Button::new(RichText::new(label).color(Color32::WHITE).strong())
-            .fill(ui.visuals().selection.bg_fill)
-            .corner_radius(9),
+        Button::new(
+            RichText::new(label)
+                .color(theme::ink(ui.visuals().selection.bg_fill))
+                .strong(),
+        )
+        .fill(ui.visuals().selection.bg_fill)
+        .corner_radius(9),
     )
     .clicked()
 }

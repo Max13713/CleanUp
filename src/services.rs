@@ -17,7 +17,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: 0,
-            accent: [45, 119, 235],
+            accent: [59, 130, 246],
             scale: 1.,
             animate: true,
             glass: 0,
