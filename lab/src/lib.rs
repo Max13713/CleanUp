@@ -1,3 +1,5 @@
+mod measure;
+pub mod report;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
@@ -51,7 +53,7 @@ pub enum Label {
     Revisar,
 }
 use Label::*;
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, Clone)]
 pub struct Case {
     pub id: usize,
     pub virtual_path: String,

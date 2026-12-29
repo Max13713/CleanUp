@@ -1,6 +1,10 @@
 use cleanup_ai_lab::*;
 fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
+        Some("rules") => {
+            let r = report::bench(None, "CPU", None, 600, |c| Ok(Some(rules(c))))?;
+            println!("{}\n{}", r.summary(), report::save(&[r])?);
+        }
         Some("dataset") => println!("{}", serde_json::to_string(&dataset())?),
         Some("verify") => println!(
             "{}",
