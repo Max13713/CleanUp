@@ -225,12 +225,17 @@ impl App {
             return;
         }
         let old = self.disabled.clone();
-        settings::toggle(
-            ui,
-            "Lixeira • C: • usuário atual",
-            "Somente avançado nesta sessão. Fora de Ativar todos.",
-            &mut self.recycle,
-        );
+        if self.paths_panel.applied.path(true, self.recycle, true)
+            && "lixeira c:".contains(&self.search.to_lowercase())
+        {
+            settings::toggle(
+                ui,
+                "Lixeira • C: • usuário atual",
+                "Somente avançado nesta sessão. Fora de Ativar todos.",
+                &mut self.recycle,
+            );
+        }
+        ui.weak("Ações em massa afetam todas as pastas, inclusive as ocultas por filtros. Ativar todos não inclui a Lixeira.");
         ui.horizontal_wrapped(|ui|{
 if ui.button("Validar configuração").clicked(){
 let result=read_targets(&self.base).and_then(|all|{self.disabled=read(&self.base,"selection.json")?;self.targets=all;Ok(())});
@@ -251,12 +256,7 @@ if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.t
                     .hint_text("Pesquisar caminhos")
                     .desired_width(155.),
             );
-            for (i, label) in ["Todos", "Oficiais", "Personalizados"].iter().enumerate() {
-                ui.selectable_value(&mut self.filter, i, *label);
-            }
-            for (i, label) in ["Qualquer estado", "Ativos", "Inativos"].iter().enumerate() {
-                ui.selectable_value(&mut self.state, i, *label);
-            }
+            self.paths_panel.button(ui, false);
         });
         if self.reset_targets {
             let dialog=Modal::new(Id::new("reset_selection")).show(ui.ctx(),|ui|{
@@ -290,10 +290,7 @@ if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.t
                     ui.end_row();
                     for (i, t) in self.targets.iter().enumerate() {
                         let mut on = !self.disabled.contains(&t.raw);
-                        if self.filter == 1 && i >= 16
-                            || self.filter == 2 && i < 16
-                            || self.state == 1 && !on
-                            || self.state == 2 && on
+                        if !self.paths_panel.applied.path(i < 16, on, t.advanced)
                             || !t
                                 .line()
                                 .to_lowercase()

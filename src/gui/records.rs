@@ -19,7 +19,7 @@ pub struct Calendar {
     cursor: NaiveDate,
     months: bool,
     show: bool,
-    filter: String,
+    pub(super) filter: String,
     pub(super) files: Option<Vec<String>>,
     selected: String,
 }
@@ -56,7 +56,7 @@ fn files(base: &std::path::Path) -> Result<Vec<String>> {
     Ok(list)
 }
 impl Calendar {
-    fn picker(&mut self, ui: &mut Ui) {
+    pub(super) fn picker(&mut self, ui: &mut Ui) {
         let date = self.cursor;
         let year = date.year();
         ui.horizontal(|ui| {
@@ -137,20 +137,7 @@ impl App {
                     .hint_text("Pesquisar nome")
                     .desired_width(145.),
             );
-            if ui
-                .button(if cal.filter.is_empty() {
-                    "Calendário"
-                } else {
-                    &cal.filter
-                })
-                .clicked()
-            {
-                cal.show = !cal.show
-            }
-            if ui.button("Limpar filtros").clicked() {
-                self.search.clear();
-                cal.filter.clear()
-            }
+            self.log_panel.button(ui, true);
             if ui.button("Abrir pasta").clicked()
                 && let Err(e) = open(&self.base.join("logs"))
             {
@@ -160,9 +147,7 @@ impl App {
                 cal.files = None
             }
         });
-        if cal.show {
-            card(ui, |ui| cal.picker(ui))
-        }
+
         if cal.files.is_none() {
             cal.files = Some(files(&self.base).unwrap_or_else(|e| {
                 self.message = e.to_string();
@@ -205,7 +190,7 @@ impl App {
                 .show(ui, |ui| {
                     for name in cal.files.iter().flatten().filter(|n| {
                         n.to_lowercase().contains(&self.search.to_lowercase())
-                            && matches_date(n, &cal.filter)
+                            && self.log_panel.applied.log(n, &self.records)
                     }) {
                         found = true;
                         if ui.selectable_label(false, name).clicked() {
@@ -417,7 +402,7 @@ confirm=ui.add_enabled(*enable||!items.is_empty(),Button::new(if *enable{"Ativar
     }
 }
 
-fn matches_date(name: &str, filter: &str) -> bool {
+pub(super) fn matches_date(name: &str, filter: &str) -> bool {
     filter.is_empty()
         || name
             .split_once('_')

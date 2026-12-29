@@ -1,6 +1,7 @@
 mod alerts;
 #[cfg(windows)]
 mod desktop;
+mod filters;
 mod records;
 mod settings;
 mod titlebar;
@@ -108,8 +109,8 @@ pub struct App {
     review: Option<cleaning::Review>,
     editor: Option<paths::Editor>,
     search: String,
-    filter: usize,
-    state: usize,
+    paths_panel: filters::Panel,
+    log_panel: filters::Panel,
     detail: Option<String>,
     maintenance: records::Maintenance,
     calendar: records::Calendar,
@@ -178,8 +179,8 @@ impl App {
             review: None,
             editor: None,
             search: String::new(),
-            filter: 0,
-            state: 0,
+            paths_panel: Default::default(),
+            log_panel: Default::default(),
             detail: None,
             maintenance: Default::default(),
             calendar: Default::default(),
@@ -263,11 +264,11 @@ impl eframe::App for App {
                 }
                 self.alerts.bell(ui, compact);
                 for (i, title) in NAV.iter().enumerate() {
-                    if i == 3 {
+                    if matches!(i, 2 | 3 | 5) {
                         continue;
                     }
                     if i == 4 {
-                        ui.add_space((ui.available_height() - 160.).max(6.));
+                        ui.add_space((ui.available_height() - 111.).max(6.));
                         ui.separator();
                     }
                     let response = ui
@@ -374,7 +375,7 @@ impl App {
                     .show(ui, |ui| match self.page {
                         0 => self.dashboard(ui),
                         1 => self.cleaning(ui),
-                        2 => self.paths(ui),
+                        2 => self.preferences(ui),
                         3 => self.preferences(ui),
                         4 => self.preferences(ui),
                         _ => self.about(ui),

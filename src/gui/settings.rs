@@ -1,6 +1,6 @@
 use super::*;
 use eframe::egui::containers::Modal;
-const CATEGORIES: [(&str, &str); 7] = [
+const CATEGORIES: [(&str, &str); 9] = [
     (
         "Geral",
         "iniciar windows bandeja janela instância minimizado",
@@ -13,6 +13,8 @@ const CATEGORIES: [(&str, &str); 7] = [
     ("Notificações", "avisos conclusão falhas"),
     ("Histórico", "logs calendário retenção exportar"),
     ("Segurança", "proteção destinos processos validar"),
+    ("Gerenciar caminhos", "destinos pastas lixeira processos"),
+    ("Sobre", "licença versão"),
     ("Atualizações", "github versões canal beta"),
 ];
 pub(super) fn switch(ui: &mut Ui, b: &mut bool, label: &str) {
@@ -134,6 +136,10 @@ impl App {
                     )
                     .clicked()
                 {
+                    if this.editor.is_some() {
+                        return;
+                    }
+                    this.search.clear();
                     this.category = i;
                     this.detail = None;
                 }
@@ -329,6 +335,8 @@ impl App {
                     ));
                 }
             }
+            6 => self.paths(ui),
+            7 => self.about(ui),
             _ => {
                 self.updates.page(ui, s);
             }
