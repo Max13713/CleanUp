@@ -47,7 +47,7 @@ pub(super) fn switch(ui: &mut Ui, b: &mut bool, label: &str) {
         );
     }
 }
-pub(super) fn row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mut Ui)) {
+pub(super) fn row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mut Ui)) -> Response {
     let response = Frame::new()
         .fill(ui.visuals().faint_bg_color)
         .inner_margin(14)
@@ -88,10 +88,15 @@ pub(super) fn row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mu
             StrokeKind::Inside,
         );
     }
+    response
 }
 pub(super) fn choice(ui: &mut Ui, title: &str, desc: &str, val: &mut usize, labels: &[&str]) {
     *val = (*val).min(labels.len() - 1);
     row(ui, title, desc, |ui| {
+        if title == "Escala" {
+            scale_list(ui, val, labels);
+            return;
+        }
         ComboBox::from_id_salt(title)
             .selected_text(labels[*val])
             .width(165.)
@@ -103,10 +108,18 @@ pub(super) fn choice(ui: &mut Ui, title: &str, desc: &str, val: &mut usize, labe
     });
 }
 pub(super) fn toggle(ui: &mut Ui, title: &str, desc: &str, b: &mut bool) {
-    row(ui, title, desc, |ui| {
+    let was = *b;
+    let response = row(ui, title, desc, |ui| {
         switch(ui, b, title);
         ui.small(if *b { "Ativado" } else { "Desativado" });
-    })
+    });
+    if *b == was
+        && response.contains_pointer()
+        && ui.is_enabled()
+        && ui.input(|i| i.pointer.primary_clicked())
+    {
+        *b = !*b;
+    }
 }
 impl App {
     pub(super) fn preferences(&mut self, ui: &mut Ui) {
@@ -183,6 +196,17 @@ impl App {
     }
     fn category_body(&mut self, ui: &mut Ui) {
         ui.set_min_width(ui.available_width());
+        let current = ui.id().with("settings-tab");
+        let changed = ui.data_mut(|d| {
+            let before = d.get_temp::<usize>(current);
+            d.insert_temp(current, self.category);
+            before != Some(self.category)
+        });
+        if changed {
+            ui.ctx().animate_bool_with_time(current, false, 0.);
+        }
+        let t = ui.ctx().animate_bool(current, true);
+        ui.set_opacity(t);
         ui.heading(CATEGORIES[self.category].0);
         ui.add_space(5.);
         let s = &mut self.settings;
@@ -342,4 +366,55 @@ impl App {
             }
         }
     }
+}
+
+fn scale_list(ui: &mut Ui, index: &mut usize, labels: &[&str]) {
+    let id = ui.make_persistent_id("scale-menu");
+    let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+    let button = ui.add_sized([169., 34.], Button::new(labels[*index]));
+    if button.clicked() {
+        open = !open
+    }
+    let t = ui.ctx().animate_bool(id, open);
+    let center = button.rect.right_center() - vec2(15., 0.);
+    let rotation = emath::Rot2::from_angle(t * std::f32::consts::PI);
+    ui.painter().add(Shape::line(
+        [vec2(-5., -2.), vec2(0., 3.), vec2(5., -2.)]
+            .map(|p| center + rotation * p)
+            .to_vec(),
+        Stroke::new(1.5_f32, ui.visuals().text_color()),
+    ));
+    if t > 0. {
+        let above = button.rect.bottom() + 142. > ui.ctx().screen_rect().bottom();
+        let pos = if above {
+            button.rect.left_top() - vec2(0., 138.)
+        } else {
+            button.rect.left_bottom() + vec2(0., 5.)
+        };
+        let menu = Area::new(id.with("list"))
+            .order(Order::Foreground)
+            .fixed_pos(pos - vec2(0., 7. * (1. - t)))
+            .fade_in(false)
+            .show(ui.ctx(), |ui| {
+                ui.set_opacity(t);
+                Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.set_width(158.);
+                    for (i, label) in labels.iter().enumerate() {
+                        let option =
+                            ui.add_sized([158., 31.], Button::new(*label).selected(*index == i));
+                        if option.clicked() {
+                            *index = i;
+                            open = false;
+                            button.request_focus()
+                        }
+                    }
+                });
+            });
+        if !button.clicked()
+            && (menu.response.clicked_elsewhere() || ui.input(|i| i.key_pressed(Key::Escape)))
+        {
+            open = false
+        }
+    }
+    ui.data_mut(|d| d.insert_temp(id, open));
 }

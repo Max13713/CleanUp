@@ -106,9 +106,7 @@ impl Editor {
                     self.path = p.display().to_string();
                     changed = true;
                 }
-                changed |= ui
-                    .checkbox(&mut self.advanced, "Somente avançado")
-                    .changed();
+                let prior=self.advanced;settings::toggle(ui,"Somente avançado","",&mut self.advanced);changed|=prior!=self.advanced;
             });
             if changed {
                 self.summary = None;
@@ -269,6 +267,7 @@ if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.t
                 self.reset_targets = false;
             }
         }
+        let mut visible = false;
         ScrollArea::horizontal().show(ui, |ui| {
             Grid::new("paths")
                 .min_row_height(30.)
@@ -298,6 +297,7 @@ if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.t
                         {
                             continue;
                         }
+                        visible = true;
                         settings::switch(ui, &mut on, &t.name);
                         if on == self.disabled.contains(&t.raw) {
                             if on {
@@ -335,6 +335,9 @@ if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.t
                     }
                 });
         });
+        if !visible {
+            ui.weak("Nenhuma pasta corresponde à pesquisa e aos filtros.");
+        }
         if self.disabled != old {
             self.rows.clear();
             if let Err(e) = write(&self.base, "selection.json", &self.disabled) {

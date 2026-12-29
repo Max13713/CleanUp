@@ -109,3 +109,21 @@ fn legacy_scales() {
         assert_eq!(preset(SCALES[i]), i)
     }
 }
+pub(super) fn motion_allowed() -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+        let mut enabled = 1i32;
+        unsafe {
+            SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                (&mut enabled as *mut i32).cast(),
+                0,
+            );
+        }
+        enabled != 0
+    }
+    #[cfg(not(windows))]
+    true
+}

@@ -127,66 +127,86 @@ impl Panel {
                         }
                     }
                 });
-                ScrollArea::vertical()
-                    .id_salt(id)
-                    .auto_shrink([false, false])
-                    .max_height(h)
-                    .show_viewport(ui, |ui, view| {
-                        let y = ui.min_rect().top();
-                        for (i, (title, items)) in groups.iter().enumerate() {
-                            let top = ui.cursor().top();
-                            if top - y <= view.top() + 8. {
-                                self.section = i
-                            }
-                            if jump == Some(i) {
-                                ui.scroll_to_rect(
-                                    Rect::from_min_size(pos2(ui.cursor().left(), top), Vec2::ZERO),
-                                    Some(Align::Min),
-                                );
-                            }
-                            ui.strong(*title);
-                            if i < 3 {
-                                ui.horizontal_wrapped(|ui| {
-                                    for (k, item) in items.iter().enumerate() {
-                                        ui.selectable_value(&mut self.draft.values[i], k, *item);
+                ui.allocate_ui_with_layout(
+                    vec2(ui.available_width(), h),
+                    Layout::top_down(Align::Min),
+                    |ui| {
+                        ScrollArea::vertical()
+                            .id_salt(id)
+                            .auto_shrink([false, false])
+                            .max_height(h)
+                            .show_viewport(ui, |ui, view| {
+                                let y = ui.cursor().top();
+                                for (i, (title, items)) in groups.iter().enumerate() {
+                                    let top = ui.cursor().top();
+                                    if top - y <= view.top() + 22. {
+                                        self.section = i
                                     }
-                                });
-                                ui.add_space(55.);
-                            } else {
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.selectable_value(
-                                        &mut self.until,
-                                        false,
-                                        "Data inicial ou período",
-                                    );
-                                    ui.selectable_value(&mut self.until, true, "Data final");
-                                });
-                                ui.label(format!("{}   →   {}", self.draft.date, self.draft.end));
-                                if ui.small_button("Remover período").clicked() {
-                                    self.draft.date.clear();
-                                    self.draft.end.clear();
-                                    self.until = false
-                                }
-                                self.calendar.picker(ui);
-                                let selected = std::mem::take(&mut self.calendar.filter);
-                                if !selected.is_empty() {
-                                    if self.until {
-                                        self.draft.end = selected
+                                    if jump == Some(i) {
+                                        ui.scroll_to_rect(
+                                            Rect::from_min_size(
+                                                pos2(ui.cursor().left(), top),
+                                                Vec2::ZERO,
+                                            ),
+                                            Some(Align::Min),
+                                        );
+                                    }
+                                    ui.strong(*title);
+                                    if i < 3 {
+                                        ui.horizontal_wrapped(|ui| {
+                                            for (k, item) in items.iter().enumerate() {
+                                                ui.selectable_value(
+                                                    &mut self.draft.values[i],
+                                                    k,
+                                                    *item,
+                                                );
+                                            }
+                                        });
+                                        ui.add_space(55.);
                                     } else {
-                                        self.draft.date = selected;
-                                        self.draft.end.clear()
+                                        ui.horizontal_wrapped(|ui| {
+                                            ui.selectable_value(
+                                                &mut self.until,
+                                                false,
+                                                "Data inicial ou período",
+                                            );
+                                            ui.selectable_value(
+                                                &mut self.until,
+                                                true,
+                                                "Data final",
+                                            );
+                                        });
+                                        ui.label(format!(
+                                            "{}   →   {}",
+                                            self.draft.date, self.draft.end
+                                        ));
+                                        if ui.small_button("Remover período").clicked() {
+                                            self.draft.date.clear();
+                                            self.draft.end.clear();
+                                            self.until = false
+                                        }
+                                        self.calendar.picker(ui);
+                                        let selected = std::mem::take(&mut self.calendar.filter);
+                                        if !selected.is_empty() {
+                                            if self.until {
+                                                self.draft.end = selected
+                                            } else {
+                                                self.draft.date = selected;
+                                                self.draft.end.clear()
+                                            }
+                                        }
+                                        if !self.draft.valid() {
+                                            ui.label("Escolha dois dias em ordem cronológica.");
+                                        }
                                     }
+                                    ui.separator();
                                 }
-                                if !self.draft.valid() {
-                                    ui.label("Escolha dois dias em ordem cronológica.");
+                                if !history {
+                                    ui.add_space((h - 115.).max(0.));
                                 }
-                            }
-                            ui.separator();
-                        }
-                        if !history {
-                            ui.add_space((h - 115.).max(0.));
-                        }
-                    });
+                            });
+                    },
+                );
             });
             ui.separator();
             ui.horizontal(|ui| {

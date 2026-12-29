@@ -218,7 +218,11 @@ impl App {
             style
                 .text_styles
                 .insert(TextStyle::Button, FontId::proportional(14.));
-            style.animation_time = if s.animate { 0.18 } else { 0. };
+            style.animation_time = if s.animate && theme::motion_allowed() {
+                0.18
+            } else {
+                0.
+            };
             style.spacing.item_spacing = vec2(9., 10.);
             style.spacing.button_padding = vec2(13., 9.);
         });
@@ -368,6 +372,16 @@ impl App {
         CentralPanel::default()
             .frame(Frame::NONE.fill(bg).inner_margin(24))
             .show(ctx, |ui| {
+                let page_key = Id::new("page-change");
+                let previous = ui.data_mut(|d| {
+                    let old = d.get_temp::<usize>(page_key);
+                    d.insert_temp(page_key, self.page);
+                    old
+                });
+                if previous != Some(self.page) {
+                    ctx.animate_bool_with_time(page_key, false, 0.);
+                }
+                ui.set_opacity(ctx.animate_bool(page_key, true));
                 ui.heading(RichText::new(NAV[self.page]).size(23.).strong());
                 ui.separator();
                 ScrollArea::vertical()
