@@ -49,7 +49,7 @@ impl Logs {
                 id,
             };
             logs.both(&format!(
-                "CleanUp 3.1.0-beta.1 | {mode} | Início {} | Execução {} | Aguardando resumo",
+                "CleanUp 3.2.0 | {mode} | Início {} | Execução {} | Aguardando resumo",
                 Local::now(),
                 logs.id
             ))?;

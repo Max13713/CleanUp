@@ -1,4 +1,7 @@
 # Histórico
+## 3.2.0 — em validação
+- Base de desenvolvimento derivada da 3.1.
+
 ## 3.1.0-beta.1 — em validação
 - Motor com seleção independente, simulação avançada e cancelamento cooperativo.
 - Interface gráfica com seis páginas, histórico local, seleção e cadastro de caminhos e temas.
