@@ -1,4 +1,11 @@
 # Histórico
+
+## 3.3.1 — em validação
+- Caminhos nativos na leitura e revalidação de selection.json e na configuração das pastas.
+- Logs com contexto de falha e identificação de inventários sem arquivos analisáveis.
+- Testes com seleção persistida e Lixeira simulada, incluindo falhas de consulta e cancelamento.
+- Arredondamento centralizado de campos, cartões, menus, diálogos e controles.
+
 ## 3.3.0 — em validação
 - Novo ícone multirresolução, barra lateral animada, escalas predefinidas e integração DWM com fallback sólido.
 - Lixeira opcional para C: com autorização específica e consulta agregada. Revalidação da seleção de pastas.

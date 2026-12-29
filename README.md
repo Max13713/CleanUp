@@ -1,4 +1,4 @@
-# CleanUp 3.3.0
+# CleanUp 3.3.1
 
 Utilitário portátil para Windows 10 e 11 x64 em português brasileiro. **Em validação.** A compilação cruzada foi concluída. Ainda faltam testes nativos em Windows, inclusive NTFS, bloqueios, DPI, transparência e drivers. Até lá, use apenas uma máquina de testes com dados fictícios.
 
@@ -7,6 +7,12 @@ Utilitário portátil para Windows 10 e 11 x64 em português brasileiro. **Em va
 Extraia o ZIP inteiro para uma pasta local gravável fora dos destinos de limpeza. Abra **CleanUp.exe** como usuário comum. A limpeza de caches é manual, sem agendamento ou elevação automática. O programa cria a configuração oficial se ausente e a pasta de logs quando uma operação precisa dela.
 
 A interface usa egui/eframe e OpenGL via glow. Requer driver gráfico compatível. As importações diretas do executável são DLLs do Windows. Não requer Rust, PowerShell, BAT, WebView2 ou .NET. Para abrir relatórios e pastas utiliza o Bloco de Notas e o Explorador do Windows.
+
+## Correções da 3.3.1
+
+A validação da seleção agora monta o caminho de cada arquivo de configuração por componente. Isso evita misturar separadores na verificação estrita do caminho final por handle. A comparação continua rejeitando caminhos divergentes. A interface mantém os temas, o vidro e a organização com raios de canto centralizados.
+
+Uma simulação avançada só com a Lixeira pode registrar zero arquivos de pastas. Veja a linha separada da Lixeira com os totais do Shell. Uma pasta sem arquivos analisáveis, um destino ausente e uma operação interrompida têm resultados distintos. Em caso de falha, consulte o arquivo cleanup no Histórico. A etapa, o destino, os caminhos e os códigos disponíveis ajudam a localizar a causa. O arquivo history resume a operação. Proteja esses dados ao compartilhar diagnósticos.
 
 ## Uso da versão 3.3
 
