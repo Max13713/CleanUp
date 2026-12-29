@@ -1,6 +1,8 @@
+mod gui;
 use cleanup_ai_lab::*;
 fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
+        None => gui::open()?,
         Some("compare") => {
             let a: Vec<_> = std::env::args().collect();
             let n = a.get(4).map_or(Ok(600), |s| s.parse())?;
@@ -9,6 +11,7 @@ fn main() -> Result<()> {
                 std::path::Path::new(a.get(2).ok_or("GGUF")?),
                 a.get(3).map_or("CPU", String::as_str),
                 n,
+                None,
                 |_| true,
             )?;
             println!(

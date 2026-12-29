@@ -49,9 +49,13 @@ pub fn run(
     path: &Path,
     backend: &str,
     limit: usize,
+    selected: Option<usize>,
     progress: impl Fn(usize) -> bool,
 ) -> Result<Report> {
     let index = verify(path)?;
+    if selected.is_some_and(|i| i != index) {
+        return Err("Modelo no campo incorreto".into());
+    }
     let device = match backend {
         "CPU" => "none",
         "CUDA" => "CUDA0",
@@ -124,7 +128,9 @@ pub fn run(
             return Err("Cancelado".into());
         }
         if server.0.try_wait()?.is_some() {
-            return Err("Falha ao carregar o GGUF. Confira backend, driver, DLLs e memória.".into());
+            return Err(
+                "Falha ao carregar o GGUF. Confira backend, driver, DLLs e memória.".into(),
+            );
         }
         if agent.get(format!("{url}/health")).call().is_ok() {
             break;
