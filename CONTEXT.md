@@ -9,3 +9,7 @@ O módulo windows concentra APIs via windows-sys. O inventário conserva tamanho
 O console usa crossterm e uma barra própria. A lógica usa std::io::Result. tempfile também suporta a substituição do cadastro por um arquivo temporário no mesmo diretório. A exclusão Unix só é compilada para testes unitários.
 
 Próxima validação em Windows x64 isolado: executar cargo test --locked, comparar menu, cores e simulação com a 2.3.1 e verificar junções, processos, bloqueios e arquivos substituídos. Não usar dados pessoais.
+
+## Organização do repositório
+
+O projeto Cargo fica na raiz, com `src/`, `tests/` e `config/`. A referência 2.3.1 fica em `legacy/2.3.1/`, e a distribuição Windows x64 3.0.0 previamente versionada fica em `dist/3.0.0-windows-x64/`. A reorganização não altera a lógica nem a versão do programa. O planejamento da interface gráfica está em `docs/ROADMAP.md`.
