@@ -1,5 +1,6 @@
 #[cfg(windows)]
 mod desktop;
+mod records;
 mod settings;
 mod titlebar;
 use crate::services::*;
@@ -99,9 +100,7 @@ pub struct App {
     filter: usize,
     state: usize,
     detail: Option<String>,
-    date: String,
-    status: String,
-    kind: String,
+    calendar: records::Calendar,
     effect: Option<(usize, bool)>,
     glass_ok: bool,
     blocked: bool,
@@ -160,9 +159,7 @@ impl App {
             filter: 0,
             state: 0,
             detail: None,
-            date: String::new(),
-            status: String::new(),
-            kind: String::new(),
+            calendar: Default::default(),
             effect: None,
             glass_ok: false,
             blocked,

@@ -79,6 +79,7 @@ impl App {
                     })
                 }
                 Event::Done(text) => {
+                    self.calendar.files = None;
                     self.message = text;
                     self.review = None;
                     self.work = None;

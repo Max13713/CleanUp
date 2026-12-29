@@ -163,6 +163,7 @@ pub fn history(base: &Path) -> Result<Vec<Record>> {
     Ok(out)
 }
 #[cfg(windows)]
+#[allow(dead_code)]
 pub fn export(path: std::path::PathBuf, records: &[&Record]) -> Result<()> {
     let mut f = fs::File::create_new(&path)?;
     match path.extension().and_then(|e| e.to_str()) {
