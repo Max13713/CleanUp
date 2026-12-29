@@ -153,7 +153,15 @@ impl App {
                         r.name.clone(),
                         r.category.clone(),
                         r.files.to_string(),
-                        size(r.bytes),
+                        match self.settings.unit {
+                            1 => format!("{} B", r.bytes),
+                            u @ 2..=4 => format!(
+                                "{:.2} {}",
+                                r.bytes as f64 / 1024f64.powi(u as i32 - 1),
+                                ["KiB", "MiB", "GiB"][u - 2]
+                            ),
+                            _ => size(r.bytes),
+                        },
                         r.status.clone(),
                         r.errors.to_string(),
                         r.path.clone(),

@@ -12,6 +12,17 @@ pub struct Settings {
     pub opacity: u8,
     pub compact: bool,
     pub drive: usize,
+    pub advanced: bool,
+    pub unit: usize,
+    pub hidden: bool,
+    pub notifications: [bool; 3],
+    pub remember: bool,
+    pub window: Option<[f32; 4]>,
+    pub single: bool,
+    pub minimized: bool,
+    pub tray: bool,
+    pub automatic: bool,
+    pub beta: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -24,6 +35,17 @@ impl Default for Settings {
             opacity: 215,
             compact: false,
             drive: 0,
+            advanced: false,
+            unit: 0,
+            hidden: false,
+            notifications: [true; 3],
+            remember: false,
+            window: None,
+            single: true,
+            minimized: false,
+            tray: false,
+            automatic: false,
+            beta: false,
         }
     }
 }

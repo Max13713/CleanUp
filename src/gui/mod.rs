@@ -1,3 +1,4 @@
+mod settings;
 mod titlebar;
 use crate::services::*;
 use cleanup::{Result, config::*, engine::*, logger::size};
@@ -80,6 +81,9 @@ pub struct App {
     disabled: Selection,
     targets: Vec<Target>,
     page: usize,
+    category: usize,
+    query: String,
+    restore: bool,
     message: String,
     records: Vec<Record>,
     drives: Vec<(String, u64, u64)>,
@@ -136,6 +140,9 @@ impl App {
             disabled,
             targets,
             page: 0,
+            category: 1,
+            query: String::new(),
+            restore: false,
             message,
             records,
             drives: drives(),
@@ -212,7 +219,7 @@ impl eframe::App for App {
         let bg = self.theme(ctx, frame);
         self.poll(ctx);
         titlebar::show(ctx);
-        let compact = self.settings.compact || ctx.screen_rect().width() < 970.;
+        let compact = self.page == 4 || self.settings.compact || ctx.screen_rect().width() < 970.;
         SidePanel::left("nav")
             .exact_width(if compact { 68. } else { 218. })
             .resizable(false)
@@ -341,7 +348,7 @@ impl App {
                         0 => self.dashboard(ui),
                         1 => self.cleaning(ui),
                         2 => self.paths(ui),
-                        3 => self.history_page(ui),
+                        3 => self.preferences(ui),
                         4 => self.preferences(ui),
                         _ => self.about(ui),
                     });

@@ -38,7 +38,7 @@ ui.label(RichText::new(short(r.bytes)).size(33.).strong().color(accent));
 ui.label(format!("{} arquivos • {}",r.found,r.id));ui.label(&r.mode);
 }else{logo(ui,52.);ui.heading("Pronto para analisar");}
 ui.label("A simulação analisa os destinos ativos em todas as unidades e preserva seus arquivos.");
-ui.add_enabled_ui(!self.blocked,|ui|{if primary(ui,"Iniciar análise"){self.start(ui.ctx(),Mode::default())}});
+ui.add_enabled_ui(!self.blocked,|ui|{if primary(ui,"Iniciar análise"){self.start(ui.ctx(),Mode{advanced:self.settings.advanced,clean:false})}});
 });
 });
         ui.columns(3, |c| {
@@ -113,55 +113,6 @@ ui.add_enabled_ui(!self.blocked,|ui|{if primary(ui,"Iniciar análise"){self.star
                 r.status,
                 short(r.freed)
             ));
-        }
-    }
-    pub(super) fn preferences(&mut self, ui: &mut Ui) {
-        if ui.button("Histórico").clicked() {
-            self.page = 3
-        }
-        let s = &mut self.settings;
-        let old = serde_json::to_string(s).ok();
-        card(ui, |ui| {
-            ui.heading("Aparência");
-            ui.horizontal(|ui| {
-                for (i, n) in ["Automático", "Escuro", "Claro"].iter().enumerate() {
-                    ui.selectable_value(&mut s.theme, i, *n);
-                }
-            });
-            ui.horizontal(|ui| {
-                ui.label("Cor de destaque");
-                ui.color_edit_button_srgb(&mut s.accent);
-            });
-            ui.checkbox(&mut s.animate, "Animações");
-            ui.add(
-                Slider::new(&mut s.scale, 0.8..=1.6)
-                    .step_by(0.05)
-                    .text("Escala"),
-            );
-            ui.separator();
-            ui.heading("Fundo");
-            ui.horizontal(|ui| {
-                for (i, n) in ["Sólido", "Vidro • Acrylic", "Mica"].iter().enumerate() {
-                    ui.selectable_value(&mut s.glass, i, *n);
-                }
-            });
-            if s.glass != 0 {
-                if self.glass_ok {
-                    ui.add(Slider::new(&mut s.opacity, 100..=250).text("Opacidade do fundo"));
-                    ui.weak("O Windows controla a intensidade do desfoque.");
-                } else {
-                    ui.label("Efeito indisponível. Fundo sólido ativo.");
-                }
-            }
-            if ui.button("Restaurar aparência").clicked() {
-                *s = Settings {
-                    drive: s.drive,
-                    ..Default::default()
-                }
-            }
-        });
-        if old != serde_json::to_string(s).ok() {
-            self.persist()
         }
     }
     pub(super) fn history_page(&mut self, ui: &mut Ui) {
