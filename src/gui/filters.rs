@@ -67,15 +67,19 @@ pub(super) struct Panel {
     until: bool,
 }
 impl Panel {
+    fn begin(&mut self) {
+        self.open = true;
+        self.draft = self.applied.clone();
+        self.section = 0;
+        self.until = false;
+        self.calendar.filter.clear();
+    }
+
     pub fn button(&mut self, ui: &mut Ui, history: bool) {
         let count = self.applied.values.iter().filter(|v| **v != 0).count()
             + usize::from(!self.applied.date.is_empty());
         if ui.button(format!("Filtros  ·  {count}")).clicked() {
-            self.open = true;
-            self.draft = self.applied.clone();
-            self.section = 0;
-            self.until = false;
-            self.calendar.filter.clear()
+            self.begin()
         }
         let id = Id::new(("filters", history));
         let t = ui.ctx().animate_bool(id, self.open);
@@ -248,4 +252,14 @@ fn combinations() {
     assert!(!c.log(name, &[]));
     c.end = "2024-01-01".into();
     assert!(!c.valid());
+}
+#[test]
+fn discarded_draft_is_not_applied() {
+    let mut panel = Panel::default();
+    panel.begin();
+    panel.draft.values = [1, 1, 1];
+    panel.open = false;
+    panel.begin();
+    assert_eq!(panel.draft.values, [0; 3]);
+    assert!(panel.applied.path(false, false, true));
 }

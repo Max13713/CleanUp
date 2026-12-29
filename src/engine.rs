@@ -107,6 +107,20 @@ pub struct Job {
     pub stop: AtomicBool,
 }
 impl Job {
+    fn selection_unchanged(&self, base: &Path) -> Result<bool> {
+        let file = base.join("config/selection.json");
+        let stored: BTreeSet<String> = if file.try_exists()? {
+            #[cfg(windows)]
+            let _guard = crate::windows::guard(&base.join("config"))?;
+            #[cfg(windows)]
+            crate::windows::stamp(&file)?;
+            serde_json::from_slice(&std::fs::read(file)?)?
+        } else {
+            BTreeSet::new()
+        };
+        Ok(stored == self.disabled)
+    }
+
     fn cancelled(&self) -> bool {
         self.stop.load(Ordering::Acquire)
     }
@@ -114,13 +128,13 @@ impl Job {
         let mut logs = Logs::new(&base.join("logs"), self.mode.label())?;
         let mut stats = Stats::default();
         let result = read_targets(base).and_then(|all| {
-            if all != expected {
+            if all != expected || !self.selection_unchanged(base)? {
                 return Err(invalid(
                     "Configuração alterada. Valide os caminhos novamente.",
                 ));
             }
             self.execute(&all, &mut logs, &mut stats, send, busy, || {
-                if read_targets(base)? != all {
+                if read_targets(base)? != all || !self.selection_unchanged(base)? {
                     return Err(invalid("Configuração alterada durante a revisão"));
                 }
                 Ok(())
@@ -133,7 +147,9 @@ impl Job {
                 format!("Interrompida: {e}")
             }
         };
-        let status = if stats.errors > 0 && status.ends_with("concluída") {
+        let status = if stats.errors > 0 && status == "Nenhum arquivo disponível" {
+            "Análise com falhas • nenhum arquivo disponível".into()
+        } else if stats.errors > 0 && status.ends_with("concluída") {
             format!("{status} com falhas")
         } else {
             status
@@ -473,4 +489,20 @@ mod tests {
         }
         Ok(())
     }
+}
+#[test]
+fn changed_selection_denies_old_plan() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let job = Job {
+        mode: Mode::default(),
+        disabled: BTreeSet::new(),
+        recycle: false,
+        hidden: false,
+        stop: false.into(),
+    };
+    assert!(job.selection_unchanged(temp.path())?);
+    std::fs::create_dir(temp.path().join("config"))?;
+    std::fs::write(temp.path().join("config/selection.json"), r#"["destino"]"#)?;
+    assert!(!job.selection_unchanged(temp.path())?);
+    Ok(())
 }

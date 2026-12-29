@@ -13,6 +13,12 @@ fn ease(x: f32) -> f32 {
     x * x * (3. - 2. * x)
 }
 impl Center {
+    fn clear(&mut self) {
+        self.entries.clear();
+        self.queue.clear();
+        self.unread = 0;
+    }
+
     pub(super) fn add(&mut self, text: String, toast: bool) {
         let lower = text.to_lowercase();
         let tag = if ["falha", "erro", "interromp", "bloque", "negado", "inválid"]
@@ -103,8 +109,7 @@ impl Center {
                                 self.unread = 0
                             }
                             if ui.button("Limpar").clicked() {
-                                self.entries.clear();
-                                self.unread = 0
+                                self.clear()
                             }
                         });
                         ScrollArea::vertical()
@@ -270,4 +275,51 @@ impl App {
             ctx.request_repaint()
         }
     }
+}
+
+#[test]
+fn clearing_center_preserves_history() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let history = temp.path().join("history_sample.log");
+    std::fs::write(&history, "registro")?;
+    let mut center = Center::default();
+    center.add("Falha".into(), true);
+    center.add("Falha".into(), true);
+    assert_eq!(center.queue.len(), 1);
+    center.add("Simulação concluída".into(), false);
+    assert_eq!(center.unread, 2);
+    assert_eq!(center.queue.len(), 1);
+    center.clear();
+    assert!(center.entries.is_empty() && center.queue.is_empty() && center.unread == 0);
+    assert_eq!(std::fs::read_to_string(history)?, "registro");
+    Ok(())
+}
+#[test]
+fn result_states_and_reverse_transition() {
+    let ctx = Context::default();
+    let tmp = tempfile::tempdir().unwrap();
+    let mut app = App::at(tmp.path().to_owned());
+    ctx.style_mut(|style| style.animation_time = 0.);
+    for label in [
+        "Cancelada",
+        "Limpeza concluída",
+        "Simulação concluída",
+        "Limpeza concluída com falhas",
+    ] {
+        app.outcome = Some(Ok(Outcome {
+            status: label.into(),
+            stats: Stats::default(),
+            id: String::new(),
+            mode: Mode::default(),
+        }));
+        app.leaving = false;
+        let _ = ctx.run(Default::default(), |ctx| app.result_dialog(ctx));
+        assert!(app.outcome.is_some());
+        app.leaving = true;
+        let _ = ctx.run(Default::default(), |ctx| app.result_dialog(ctx));
+        assert!(app.outcome.is_none());
+    }
+    assert_eq!(ease(0.), 0.);
+    assert_eq!(ease(1.), 1.);
+    assert!(ease(0.4) < ease(0.6));
 }
