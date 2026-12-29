@@ -173,3 +173,23 @@ pub fn save(reports: &[Report]) -> Result<String> {
     fs::write(format!("{dir}/results.html"), html)?;
     Ok(dir)
 }
+
+#[test]
+fn scoring_counts_invalid_as_error_and_keeps_original_prediction() {
+    let case = dataset().remove(0);
+    assert_eq!(case.expected, Revisar);
+    let rows = [
+        Row {
+            case: case.clone(),
+            raw: Some(Cache),
+            checked: guard(&case, Cache),
+        },
+        Row {
+            case,
+            raw: None,
+            checked: Revisar,
+        },
+    ];
+    assert_eq!(score(&rows, false), 0.);
+    assert_eq!(score(&rows, true), 100.);
+}

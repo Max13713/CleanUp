@@ -188,6 +188,22 @@ fn headless() {
         }
     }
     assert_eq!(a.results[0].cases, 600);
-    assert!(a.status.contains("reports/"));
+    let dir = a
+        .status
+        .strip_prefix("Concluído · reports/")
+        .expect("exportação completa");
+    let read = |ext: &str| std::fs::read_to_string(format!("reports/{dir}/results.{ext}")).unwrap();
+    let json: serde_json::Value = serde_json::from_str(&read("json")).unwrap();
+    let rows = json[0]["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 600);
+    assert_eq!(
+        rows.iter()
+            .filter(|r| r["raw"] == r["case"]["expected"])
+            .count(),
+        571
+    );
+    assert_eq!(json[0]["false_cache"], 0);
+    assert_eq!(read("csv").lines().count(), 601);
+    assert_eq!(read("html").matches("<tr><td>").count(), 600);
     let _ = ctx.run(Default::default(), |c| a.draw(c));
 }
