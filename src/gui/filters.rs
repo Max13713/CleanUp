@@ -180,10 +180,16 @@ impl Panel {
                                                 "Data final",
                                             );
                                         });
-                                        ui.label(format!(
-                                            "{}   →   {}",
-                                            self.draft.date, self.draft.end
-                                        ));
+                                        if self.draft.date.is_empty() && self.draft.end.is_empty() {
+                                            ui.weak("Todos os períodos");
+                                        } else if self.draft.end.is_empty() {
+                                            ui.label(&self.draft.date);
+                                        } else {
+                                            ui.label(format!(
+                                                "{} até {}",
+                                                self.draft.date, self.draft.end
+                                            ));
+                                        }
                                         if ui.small_button("Remover período").clicked() {
                                             self.draft.date.clear();
                                             self.draft.end.clear();

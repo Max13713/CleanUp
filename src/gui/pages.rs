@@ -89,7 +89,7 @@ ui.add_enabled_ui(!self.blocked,|ui|{if primary(ui,"Iniciar análise"){self.star
                         .on_hover_text(format!("{} • {}", r.id, size(r.freed)));
                 }
                 ui.label(format!(
-                    "{}   →   {}     •     Pico {}",
+                    "{}   até   {}     •     Pico {}",
                     data[0].id,
                     data.last().unwrap().id,
                     short(max)

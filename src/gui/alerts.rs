@@ -31,7 +31,7 @@ impl Center {
         } else if lower.contains("concluída") || lower.contains("válida") {
             "✓  Sucesso"
         } else {
-            "ⓘ  Informação"
+            "i  Informação"
         };
         let entry = format!("{tag}\n{text}");
         if toast && self.queue.contains(&entry) {
