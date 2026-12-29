@@ -8,9 +8,9 @@ pub(super) struct Work {
 }
 pub(super) struct Review {
     paths: Vec<String>,
-    answers: Vec<String>,
-    answer: String,
-    tx: mpsc::Sender<(Vec<String>, String)>,
+    answers: Vec<bool>,
+    first: bool,
+    tx: mpsc::Sender<Vec<String>>,
 }
 impl App {
     pub(super) fn start(&mut self, ctx: &Context, mode: Mode) {
@@ -72,9 +72,9 @@ impl App {
                 Event::Progress(path, i, n, j, m) => w.progress = (path, i, n, j, m),
                 Event::Review(paths, tx) => {
                     self.review = Some(Review {
-                        answers: vec![String::new(); paths.len()],
+                        answers: vec![false; paths.len()],
                         paths,
-                        answer: String::new(),
+                        first: true,
                         tx,
                     })
                 }
@@ -173,24 +173,35 @@ impl App {
             });
         });
         if let Some(review) = &mut self.review {
-            ui.heading("Revisar exclusão permanente");
-            ui.label("Confira a tabela. Cancelar interrompe novas exclusões e não recupera arquivos removidos.");
-            for (path, answer) in review.paths.iter().zip(&mut review.answers) {
-                ui.label(format!("Digite o caminho personalizado: {path}"));
-                ui.text_edit_singleline(answer);
-            }
-            ui.label("Digite SIM para confirmar");
-            ui.text_edit_singleline(&mut review.answer);
-            if ui
-                .add_enabled(
-                    review.answer == "SIM" && review.paths == review.answers,
-                    Button::new("Confirmar limpeza"),
-                )
-                .clicked()
-            {
-                let _ = review
-                    .tx
-                    .send((review.answers.clone(), review.answer.clone()));
+            let mut accept = false;
+            let mut cancel = false;
+            let mode = self.work.as_ref().unwrap().job.mode.label();
+            let files: usize = self.rows.iter().map(|r| r.files).sum();
+            let bytes: u64 = self.rows.iter().map(|r| r.bytes).sum();
+            let dialog=Modal::new(Id::new("review")).show(ui.ctx(),|ui|{
+ui.set_width(490.0_f32.min(ui.ctx().screen_rect().width()-60.));
+ui.heading(format!("Revisar • {mode}"));
+ui.strong(format!("{files} arquivos   •   {} estimados",size(bytes)));
+ui.label("A exclusão é permanente e inclui subpastas. Cancelar depois não recupera arquivos removidos.");
+ScrollArea::vertical().max_height(ui.ctx().screen_rect().height()*0.48).show(ui,|ui|{
+for row in self.rows.iter().filter(|r|r.files>0){
+ui.separator();
+ui.strong(format!("{} • {} arquivos • {}",row.name,row.files,size(row.bytes)));
+ui.label(&row.path);
+if let Some(i)=review.paths.iter().position(|p|p==&row.path){ui.checkbox(&mut review.answers[i],"Autorizo este destino personalizado");}
+}
+});
+ui.horizontal(|ui|{
+let no=ui.button("Cancelar");
+if review.first{no.request_focus();review.first=false}
+cancel=no.clicked();
+accept=ui.add_enabled(review.answers.iter().all(|b|*b),Button::new(RichText::new("Excluir permanentemente").color(Color32::WHITE)).fill(Color32::from_rgb(183,32,42))).clicked()
+});
+});
+            if cancel || dialog.should_close() {
+                self.review = None;
+            } else if accept {
+                let _ = review.tx.send(review.paths.clone());
                 self.review = None;
             }
         }

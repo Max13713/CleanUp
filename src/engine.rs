@@ -32,7 +32,7 @@ pub struct Row {
 pub enum Event {
     Progress(String, usize, usize, usize, usize),
     Row(Row),
-    Review(Vec<String>, std::sync::mpsc::Sender<(Vec<String>, String)>),
+    Review(Vec<String>, std::sync::mpsc::Sender<Vec<String>>),
     Done(String),
 }
 #[derive(Default)]
@@ -109,7 +109,12 @@ impl Job {
                     "Configuração alterada. Valide os caminhos novamente.",
                 ));
             }
-            self.execute(&all, &mut logs, &mut stats, send, busy)
+            self.execute(&all, &mut logs, &mut stats, send, busy, || {
+                if read_targets(base)? != all {
+                    return Err(invalid("Configuração alterada durante a revisão"));
+                }
+                Ok(())
+            })
         });
         let status = match result {
             Ok(s) => s.to_owned(),
@@ -129,6 +134,7 @@ impl Job {
         s: &mut Stats,
         send: impl Fn(Event),
         mut running: impl FnMut(&[String]) -> Result<bool>,
+        validate: impl FnOnce() -> Result<()>,
     ) -> Result<&'static str> {
         let selected: Vec<_> = all
             .iter()
@@ -231,11 +237,12 @@ impl Job {
                 return Ok("Cancelada");
             }
             match rx.recv_timeout(std::time::Duration::from_millis(100)) {
-                Ok((paths, answer)) if paths == custom && confirmed(&answer) => break,
+                Ok(paths) if paths == custom => break,
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
                 _ => return Ok("Cancelada"),
             }
         }
+        validate()?;
         let total = plans.len();
         for (i, (t, inv, mut row)) in plans.into_iter().enumerate() {
             let before = s.deleted;
@@ -318,6 +325,7 @@ mod tests {
                 &mut s,
                 |ev| assert!(!matches!(ev, Event::Review(..))),
                 |p| Ok(p.iter().any(|x| x == "Discord")),
+                || Ok(()),
             )?;
             assert_eq!((s.found, s.ignored, s.deleted), (expected, 3, 0));
         }
@@ -329,11 +337,12 @@ mod tests {
             &mut logs,
             &mut stats,
             |ev| match ev {
-                Event::Review(_, tx) => tx.send((vec![], "SIM".into())).unwrap(),
+                Event::Review(_, tx) => tx.send(vec![]).unwrap(),
                 Event::Progress(_, _, _, _, 1) => job.stop.store(true, Ordering::Release),
                 _ => (),
             },
             |_| Ok(false),
+            || Ok(()),
         )?;
         assert_eq!((stats.found, stats.deleted), (15, 0));
         assert!(all.iter().all(|t| t.path.join("sample").exists()));
@@ -367,13 +376,14 @@ mod tests {
                 &mut logs,
                 &mut s,
                 |ev| match ev {
-                    Event::Review(paths, tx) => tx
-                        .send((if valid { paths } else { vec![] }, "SIM".into()))
-                        .unwrap(),
+                    Event::Review(paths, tx) => {
+                        tx.send(if valid { paths } else { vec![] }).unwrap()
+                    }
                     Event::Progress(_, _, _, 2, 3) => job.stop.store(true, Ordering::Release),
                     _ => (),
                 },
                 |_| Ok(false),
+                || Ok(()),
             )?;
             assert_eq!(status, "Cancelada");
             assert_eq!(s.deleted, expected);
