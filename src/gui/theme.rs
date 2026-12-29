@@ -15,10 +15,10 @@ pub(super) fn palette(ctx: &Context, dark: bool, alpha: u8, accent: [u8; 3]) -> 
     let [r, g, b] = accent;
     let blue = Color32::from_rgb(r, g, b);
     v.selection.bg_fill = blue;
-    v.selection.stroke = Stroke::new(1., ink(blue));
+    v.selection.stroke = Stroke::new(1_f32, ink(blue));
     v.panel_fill = surface(side);
     v.window_fill = panel;
-    v.window_stroke = Stroke::new(1., line);
+    v.window_stroke = Stroke::new(1_f32, line);
     v.window_corner_radius = 12.into();
     v.extreme_bg_color = panel;
     v.faint_bg_color = surface(panel);
@@ -34,7 +34,7 @@ pub(super) fn palette(ctx: &Context, dark: bool, alpha: u8, accent: [u8; 3]) -> 
         w.corner_radius = 8.into();
         w.bg_fill = c;
         w.weak_bg_fill = surface(c);
-        w.bg_stroke = Stroke::new(1., line);
+        w.bg_stroke = Stroke::new(1_f32, line);
         w.fg_stroke.color = text;
     }
     v.widgets.hovered.bg_stroke.color = blue;

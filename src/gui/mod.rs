@@ -1,3 +1,4 @@
+mod titlebar;
 use crate::services::*;
 use cleanup::{Result, config::*, engine::*, logger::size};
 use eframe::egui::*;
@@ -210,6 +211,7 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
         let bg = self.theme(ctx, frame);
         self.poll(ctx);
+        titlebar::show(ctx);
         let compact = self.settings.compact;
         SidePanel::left("nav")
             .exact_width(if compact { 68. } else { 218. })

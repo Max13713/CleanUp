@@ -5,6 +5,7 @@ fn main() -> eframe::Result {
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")).unwrap();
     let viewport = eframe::egui::ViewportBuilder::default()
         .with_icon(icon)
+        .with_decorations(false)
         .with_inner_size([1180., 760.])
         .with_min_inner_size([900., 600.])
         .with_transparent(true);

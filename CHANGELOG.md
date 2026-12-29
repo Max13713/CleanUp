@@ -1,6 +1,7 @@
 # Histórico
 ## 3.2.0 — em validação
 - Base de desenvolvimento derivada da 3.1.
+- Barra de título personalizada e redimensionamento.
 - Paletas claras e escuras centralizadas e superfícies integradas.
 - Ícone oficial multirresolução com transparência.
 
