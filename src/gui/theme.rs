@@ -44,7 +44,11 @@ pub(super) fn palette(ctx: &Context, dark: bool, alpha: u8, accent: [u8; 3]) -> 
     v.override_text_color = Some(text);
     v.striped = true;
     ctx.set_visuals(v);
-    surface(bg)
+    if alpha == 255 {
+        bg
+    } else {
+        Color32::TRANSPARENT
+    }
 }
 pub(super) fn ink(color: Color32) -> Color32 {
     if Rgba::from(color).intensity() > 0.19 {
@@ -52,4 +56,74 @@ pub(super) fn ink(color: Color32) -> Color32 {
     } else {
         Color32::WHITE
     }
+}
+
+#[cfg(windows)]
+pub(super) fn backdrop(frame: &eframe::Frame, glass: bool, dark: bool) -> bool {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::Graphics::Dwm::*;
+    let Ok(handle) = frame.window_handle() else {
+        return false;
+    };
+    let RawWindowHandle::Win32(win) = handle.as_raw() else {
+        return false;
+    };
+    let set = |key: i32, value: i32| unsafe {
+        DwmSetWindowAttribute(
+            win.hwnd.get() as _,
+            key as _,
+            (&value as *const i32).cast(),
+            4,
+        ) == 0
+    };
+    let allowed = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+        .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+        .and_then(|k| k.get_value::<u32, _>("EnableTransparency"))
+        .unwrap_or(0)
+        == 1;
+    set(DWMWA_USE_IMMERSIVE_DARK_MODE, dark as i32);
+    let active = glass && allowed;
+    set(
+        DWMWA_SYSTEMBACKDROP_TYPE,
+        if active {
+            DWMSBT_TRANSIENTWINDOW
+        } else {
+            DWMSBT_NONE
+        },
+    ) && active
+}
+pub(super) const SCALES: [f32; 3] = [0.85, 1., 1.25];
+pub(super) fn preset(v: f32) -> usize {
+    if v < 0.925 {
+        0
+    } else if v > 1.125 {
+        2
+    } else {
+        1
+    }
+}
+#[test]
+fn legacy_scales() {
+    for (v, i) in [(0.8, 0), (1., 1), (1.1, 1), (1.6, 2)] {
+        assert_eq!(preset(v), i);
+        assert_eq!(preset(SCALES[i]), i)
+    }
+}
+pub(super) fn motion_allowed() -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+        let mut enabled = 1i32;
+        unsafe {
+            SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                (&mut enabled as *mut i32).cast(),
+                0,
+            );
+        }
+        enabled != 0
+    }
+    #[cfg(not(windows))]
+    true
 }

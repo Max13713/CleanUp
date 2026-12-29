@@ -89,30 +89,13 @@ ui.add_enabled_ui(!self.blocked,|ui|{if primary(ui,"Iniciar análise"){self.star
                         .on_hover_text(format!("{} • {}", r.id, size(r.freed)));
                 }
                 ui.label(format!(
-                    "{}   →   {}     •     Pico {}",
+                    "{}   até   {}     •     Pico {}",
                     data[0].id,
                     data.last().unwrap().id,
                     short(max)
                 ));
             }
         });
-        ui.horizontal(|ui| {
-            ui.strong("Operações recentes");
-            ui.weak("Totais dos registros disponíveis");
-        });
-        if self.records.is_empty() {
-            card(ui, |ui| {
-                ui.label("Seu histórico aparecerá aqui após a primeira operação.");
-            });
-        }
-        for r in self.records.iter().take(4) {
-            ui.label(format!(
-                "{}    {}    {}    {}",
-                r.id,
-                r.mode,
-                r.status,
-                short(r.freed)
-            ));
-        }
+        ui.weak("Indicadores calculados a partir dos registros disponíveis no Histórico.");
     }
 }

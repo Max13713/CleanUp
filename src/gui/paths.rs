@@ -106,9 +106,7 @@ impl Editor {
                     self.path = p.display().to_string();
                     changed = true;
                 }
-                changed |= ui
-                    .checkbox(&mut self.advanced, "Somente avançado")
-                    .changed();
+                let prior=self.advanced;settings::toggle(ui,"Somente avançado","",&mut self.advanced);changed|=prior!=self.advanced;
             });
             if changed {
                 self.summary = None;
@@ -225,6 +223,17 @@ impl App {
             return;
         }
         let old = self.disabled.clone();
+        if self.paths_panel.applied.path(true, self.recycle, true)
+            && "lixeira c:".contains(&self.search.to_lowercase())
+        {
+            settings::toggle(
+                ui,
+                "Lixeira • C: • usuário atual",
+                "Somente avançado nesta sessão. Fora de Ativar todos.",
+                &mut self.recycle,
+            );
+        }
+        ui.weak("Ações em massa afetam todas as pastas, inclusive as ocultas por filtros. Ativar todos não inclui a Lixeira.");
         ui.horizontal_wrapped(|ui|{
 if ui.button("Validar configuração").clicked(){
 let result=read_targets(&self.base).and_then(|all|{self.disabled=read(&self.base,"selection.json")?;self.targets=all;Ok(())});
@@ -232,7 +241,7 @@ self.blocked=result.is_err();self.message=match result{Ok(())=>"Definições vá
 }
 if self.blocked{return}
 if ui.button("Ativar todos").clicked(){self.disabled.clear()}
-if ui.button("Desativar todos").clicked(){self.disabled=self.targets.iter().map(|t|t.raw.clone()).collect()}
+if ui.button("Desativar todos").clicked(){self.recycle=false;self.disabled=self.targets.iter().map(|t|t.raw.clone()).collect()}
 if ui.button("Restaurar padrão").clicked(){self.reset_targets=true}
 if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.targets.len(),advanced:true,..Default::default()})}
 });
@@ -245,24 +254,20 @@ if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.t
                     .hint_text("Pesquisar caminhos")
                     .desired_width(155.),
             );
-            for (i, label) in ["Todos", "Oficiais", "Personalizados"].iter().enumerate() {
-                ui.selectable_value(&mut self.filter, i, *label);
-            }
-            for (i, label) in ["Qualquer estado", "Ativos", "Inativos"].iter().enumerate() {
-                ui.selectable_value(&mut self.state, i, *label);
-            }
+            self.paths_panel.button(ui, false);
         });
         if self.reset_targets {
             let dialog=Modal::new(Id::new("reset_selection")).show(ui.ctx(),|ui|{
  ui.heading("Restaurar seleção?");
  ui.label("Os 16 destinos oficiais serão ativados e os personalizados serão desativados. Os cadastros serão preservados.");
  if ui.button("Cancelar").clicked(){self.reset_targets=false;}
- if ui.button("Restaurar seleção").clicked(){self.disabled=self.targets.iter().skip(16).map(|t|t.raw.clone()).collect();self.reset_targets=false;}
+ if ui.button("Restaurar seleção").clicked(){self.recycle=false;self.disabled=self.targets.iter().skip(16).map(|t|t.raw.clone()).collect();self.reset_targets=false;}
  });
             if dialog.should_close() {
                 self.reset_targets = false;
             }
         }
+        let mut visible = false;
         ScrollArea::horizontal().show(ui, |ui| {
             Grid::new("paths")
                 .min_row_height(30.)
@@ -284,10 +289,7 @@ if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.t
                     ui.end_row();
                     for (i, t) in self.targets.iter().enumerate() {
                         let mut on = !self.disabled.contains(&t.raw);
-                        if self.filter == 1 && i >= 16
-                            || self.filter == 2 && i < 16
-                            || self.state == 1 && !on
-                            || self.state == 2 && on
+                        if !self.paths_panel.applied.path(i < 16, on, t.advanced)
                             || !t
                                 .line()
                                 .to_lowercase()
@@ -295,6 +297,7 @@ if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.t
                         {
                             continue;
                         }
+                        visible = true;
                         settings::switch(ui, &mut on, &t.name);
                         if on == self.disabled.contains(&t.raw) {
                             if on {
@@ -332,6 +335,9 @@ if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.t
                     }
                 });
         });
+        if !visible {
+            ui.weak("Nenhuma pasta corresponde à pesquisa e aos filtros.");
+        }
         if self.disabled != old {
             self.rows.clear();
             if let Err(e) = write(&self.base, "selection.json", &self.disabled) {

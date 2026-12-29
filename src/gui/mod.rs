@@ -1,5 +1,7 @@
+mod alerts;
 #[cfg(windows)]
 mod desktop;
+mod filters;
 mod records;
 mod settings;
 mod titlebar;
@@ -97,19 +99,24 @@ pub struct App {
     drives: Vec<(String, u64, u64)>,
     rows: Vec<Row>,
     updates: updates::Check,
-    toast: Option<(Instant, String)>,
-    outcome: Option<Outcome>,
+    alerts: alerts::Center,
+    result_since: Instant,
+    leaving: bool,
+    first_result: bool,
+    focus_before: Option<Id>,
+    outcome: Option<Result<Outcome>>,
     work: Option<cleaning::Work>,
     review: Option<cleaning::Review>,
     editor: Option<paths::Editor>,
     search: String,
-    filter: usize,
-    state: usize,
+    paths_panel: filters::Panel,
+    log_panel: filters::Panel,
     detail: Option<String>,
     maintenance: records::Maintenance,
     calendar: records::Calendar,
     effect: Option<(usize, bool)>,
     glass_ok: bool,
+    recycle: bool,
     blocked: bool,
 }
 impl App {
@@ -138,8 +145,8 @@ impl App {
             message = format!("Operações bloqueadas: {e}")
         }
         settings.theme = settings.theme.min(2);
-        settings.scale = settings.scale.clamp(0.8, 1.6);
-        settings.glass = settings.glass.min(2);
+        settings.scale = theme::SCALES[theme::preset(settings.scale)];
+        settings.glass = settings.glass.min(1);
         let records = history(&base).unwrap_or_else(|e| {
             message = e.to_string();
             vec![]
@@ -162,19 +169,24 @@ impl App {
             drives: drives(),
             rows: vec![],
             updates: Default::default(),
-            toast: None,
+            alerts: Default::default(),
+            result_since: Instant::now(),
+            leaving: false,
+            first_result: false,
+            focus_before: None,
             outcome: None,
             work: None,
             review: None,
             editor: None,
             search: String::new(),
-            filter: 0,
-            state: 0,
+            paths_panel: Default::default(),
+            log_panel: Default::default(),
             detail: None,
             maintenance: Default::default(),
             calendar: Default::default(),
             effect: None,
             glass_ok: false,
+            recycle: false,
             blocked,
         }
     }
@@ -193,22 +205,11 @@ impl App {
         if self.effect != Some((s.glass, dark)) {
             #[cfg(windows)]
             {
-                use window_vibrancy::*;
-                let _ = clear_acrylic(_frame);
-                let _ = clear_mica(_frame);
-                self.glass_ok = match s.glass {
-                    1 => apply_acrylic(_frame, Some((20, 30, 45, 30))).is_ok(),
-                    2 => apply_mica(_frame, Some(dark)).is_ok(),
-                    _ => false,
-                };
+                self.glass_ok = theme::backdrop(_frame, s.glass == 1, dark);
             }
             self.effect = Some((s.glass, dark))
         }
-        let alpha = if self.glass_ok {
-            s.opacity.max(100)
-        } else {
-            255
-        };
+        let alpha = if self.glass_ok { 183 } else { 255 };
         let bg = theme::palette(ctx, dark, alpha, s.accent);
         ctx.style_mut(|style| {
             style
@@ -217,7 +218,11 @@ impl App {
             style
                 .text_styles
                 .insert(TextStyle::Button, FontId::proportional(14.));
-            style.animation_time = if s.animate { 0.18 } else { 0. };
+            style.animation_time = if s.animate && theme::motion_allowed() {
+                0.18
+            } else {
+                0.
+            };
             style.spacing.item_spacing = vec2(9., 10.);
             style.spacing.button_padding = vec2(13., 9.);
         });
@@ -241,8 +246,10 @@ impl eframe::App for App {
         titlebar::show(ctx);
         let compact = self.settings.compact
             || (!self.expanded && (self.page == 4 || ctx.screen_rect().width() < 970.));
+        let width = ctx.animate_bool(Id::new("wide"), !compact);
+        let compact = width < 0.85;
         SidePanel::left("nav")
-            .exact_width(if compact { 68. } else { 218. })
+            .exact_width(68. + 150. * width)
             .resizable(false)
             .show(ctx, |ui| {
                 ui.add_space(8.);
@@ -259,18 +266,21 @@ impl eframe::App for App {
                     self.settings.compact = !compact;
                     self.persist()
                 }
-                ui.add_space(10.);
+                self.alerts.bell(ui, compact);
                 for (i, title) in NAV.iter().enumerate() {
-                    if i == 3 {
+                    if matches!(i, 2 | 3 | 5) {
                         continue;
                     }
                     if i == 4 {
-                        ui.add_space((ui.available_height() - 160.).max(6.));
+                        ui.add_space((ui.available_height() - 111.).max(6.));
                         ui.separator();
                     }
                     let response = ui
                         .add_enabled(
-                            self.work.is_none() && self.editor.is_none() && !self.maintaining(),
+                            self.outcome.is_none()
+                                && self.work.is_none()
+                                && self.editor.is_none()
+                                && !self.maintaining(),
                             Button::new("")
                                 .frame(false)
                                 .corner_radius(9)
@@ -288,9 +298,10 @@ impl eframe::App for App {
                         );
                     let blue = ui.visuals().selection.bg_fill;
                     let selected = self.page == i;
-                    if selected || response.hovered() || response.has_focus() {
+                    let glow = ctx.animate_bool(response.id.with("selected"), selected);
+                    if glow > 0. || response.hovered() || response.has_focus() {
                         let fill = if selected {
-                            blue.gamma_multiply(0.23)
+                            blue.gamma_multiply(0.23 * glow)
                         } else {
                             ui.visuals().widgets.hovered.bg_fill
                         };
@@ -341,28 +352,18 @@ impl eframe::App for App {
                 ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
                     ui.add_space(15.);
                     ui.weak(if compact {
-                        "3.2"
+                        "3.3"
                     } else {
-                        "3.2.0  •  EM VALIDAÇÃO"
+                        "3.3.0  •  EM VALIDAÇÃO"
                     });
                 });
             });
         self.content(ctx, bg);
-        if let Some((until, text)) = &self.toast {
-            if let Some(left) = until.checked_duration_since(Instant::now()) {
-                ctx.request_repaint_after(left);
-                Area::new(Id::new("toast"))
-                    .anchor(Align2::RIGHT_BOTTOM, [-22., -22.])
-                    .order(Order::Foreground)
-                    .interactable(false)
-                    .show(ctx, |ui| {
-                        Frame::popup(ui.style()).inner_margin(16).show(ui, |ui| {
-                            ui.strong(text);
-                        });
-                    });
-            } else {
-                self.toast = None
-            }
+        if !self.message.is_empty() {
+            self.alerts.add(std::mem::take(&mut self.message), true);
+        }
+        if self.outcome.is_none() && self.review.is_none() {
+            self.alerts.show(ctx);
         }
     }
 }
@@ -371,22 +372,24 @@ impl App {
         CentralPanel::default()
             .frame(Frame::NONE.fill(bg).inner_margin(24))
             .show(ctx, |ui| {
-                ui.heading(RichText::new(NAV[self.page]).size(23.).strong());
-                if !self.message.is_empty() {
-                    ui.horizontal_wrapped(|ui| {
-                        if ui.small_button("×").clicked() {
-                            self.message.clear()
-                        }
-                        ui.label(&self.message);
-                    });
+                let page_key = Id::new("page-change");
+                let previous = ui.data_mut(|d| {
+                    let old = d.get_temp::<usize>(page_key);
+                    d.insert_temp(page_key, self.page);
+                    old
+                });
+                if previous != Some(self.page) {
+                    ctx.animate_bool_with_time(page_key, false, 0.);
                 }
+                ui.set_opacity(ctx.animate_bool(page_key, true));
+                ui.heading(RichText::new(NAV[self.page]).size(23.).strong());
                 ui.separator();
                 ScrollArea::vertical()
                     .id_salt(self.page)
                     .show(ui, |ui| match self.page {
                         0 => self.dashboard(ui),
                         1 => self.cleaning(ui),
-                        2 => self.paths(ui),
+                        2 => self.preferences(ui),
                         3 => self.preferences(ui),
                         4 => self.preferences(ui),
                         _ => self.about(ui),
@@ -395,7 +398,7 @@ impl App {
     }
     fn about(&mut self, ui: &mut Ui) {
         logo(ui, 96.);
-        ui.heading("CleanUp 3.2.0");
+        ui.heading("CleanUp 3.3.0");
         ui.label("Utilitário portátil para Windows x64 • Rust • Licença MIT");
         ui.label("Desenvolvido por Max. Interface com egui e eframe. Em validação nativa.");
         ui.label("Execução manual e local. A consulta opcional de versões acessa o GitHub.");

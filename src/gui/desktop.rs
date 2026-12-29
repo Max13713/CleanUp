@@ -156,7 +156,7 @@ impl App {
             if action == "exit" {
                 self.desktop.exit = true;
                 ctx.send_viewport_cmd(ViewportCommand::Close)
-            } else if self.work.is_none() && self.editor.is_none() {
+            } else if self.outcome.is_none() && self.work.is_none() && self.editor.is_none() {
                 match action.as_str() {
                     "history" => {
                         self.page = 4;

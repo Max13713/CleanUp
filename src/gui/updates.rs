@@ -79,7 +79,7 @@ impl Check {
         }
     }
     pub(super) fn page(&mut self, ui: &mut Ui, s: &mut Settings) {
-        ui.label("CleanUp 3.2.0   •   A consulta acessa a API pública do GitHub. Nenhuma instalação automática.");
+        ui.label("CleanUp 3.3.0   •   A consulta acessa a API pública do GitHub. Nenhuma instalação automática.");
         settings::toggle(
             ui,
             "Verificar ao abrir",
@@ -110,7 +110,7 @@ impl Check {
 }
 #[test]
 fn release_channels() {
-    let json = r#"[{"tag_name":"v3.2.1","draft":false,"prerelease":false,"body":"Notas"},{"tag_name":"3.3.0-beta.1","draft":false,"prerelease":true},{"tag_name":"9.0.0","draft":true,"prerelease":false}]"#;
+    let json = r#"[{"tag_name":"v3.3.1","draft":false,"prerelease":false,"body":"Notas"},{"tag_name":"3.4.0-beta.1","draft":false,"prerelease":true},{"tag_name":"9.0.0","draft":true,"prerelease":false}]"#;
     assert!(latest(json, false).unwrap().contains("Notas"));
     assert!(latest(json, true).unwrap().contains("beta"));
     assert!(latest("invalid", true).is_err());

@@ -9,6 +9,7 @@ pub(super) struct Work {
     progress: (String, usize, usize, usize, usize),
 }
 pub(super) struct Review {
+    bin: String,
     paths: Vec<String>,
     answers: Vec<bool>,
     first: bool,
@@ -16,12 +17,13 @@ pub(super) struct Review {
 }
 impl App {
     pub(super) fn start(&mut self, ctx: &Context, mode: Mode) {
-        if self.blocked || self.work.is_some() || self.maintaining() {
+        if self.outcome.is_some() || self.blocked || self.work.is_some() || self.maintaining() {
             return;
         }
         let job = Arc::new(Job {
             mode,
             disabled: self.disabled.clone(),
+            recycle: self.recycle,
             hidden: self.settings.hidden,
             stop: false.into(),
         });
@@ -29,6 +31,7 @@ impl App {
         let base = self.base.clone();
         let expected = self.targets.clone();
         let task = job.clone();
+        self.focus_before = ctx.memory(|m| m.focused());
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let result = task.run(&base, &expected, |ev| {
@@ -41,7 +44,7 @@ impl App {
         self.page = 1;
         self.message.clear();
         self.rows.clear();
-        self.toast = None;
+        self.alerts.queue.clear();
         self.outcome = None;
         self.work = Some(Work {
             job,
@@ -78,8 +81,9 @@ impl App {
                     }
                 }
                 Event::Progress(path, i, n, j, m) => w.progress = (path, i, n, j, m),
-                Event::Review(paths, tx) => {
+                Event::Review(bin, paths, tx) => {
                     self.review = Some(Review {
+                        bin,
                         answers: vec![false; paths.len()],
                         paths,
                         first: true,
@@ -89,23 +93,23 @@ impl App {
                 Event::Counters(n, b) => w.counters = (n, b),
                 Event::Done(text) => {
                     self.calendar.files = None;
-                    match text {
-                        Ok(o) => {
-                            let category = if o.stats.errors > 0 {
-                                2
-                            } else {
-                                usize::from(o.mode.clean)
-                            };
-                            if self.settings.notifications[category] && o.status != "Cancelada" {
-                                self.toast = Some((
-                                    Instant::now() + Duration::from_secs(4),
-                                    o.status.clone(),
-                                ));
-                            }
-                            self.outcome = Some(o)
-                        }
-                        Err(e) => self.message = format!("Interrompida • {e}"),
+                    let label = match &text {
+                        Ok(o) => format!("{} • {}", o.mode.label(), o.status),
+                        Err(e) => format!("Falha • {e}"),
                     };
+                    let channel = match &text {
+                        Ok(o) if o.stats.errors == 0 => usize::from(o.mode.clean),
+                        _ => 2,
+                    };
+                    self.alerts.add(label, false);
+                    if !self.settings.notifications[channel] {
+                        self.alerts.unread = self.alerts.unread.saturating_sub(1);
+                    }
+                    self.outcome = Some(text);
+                    self.result_since = Instant::now();
+                    self.leaving = false;
+                    self.first_result = true;
+                    self.page = 1;
                     self.review = None;
                     self.work = None;
                     self.drives = drives();
@@ -118,7 +122,7 @@ impl App {
         }
     }
     pub(super) fn cleaning(&mut self, ui: &mut Ui) {
-        use pages::{metric, short};
+        use pages::short;
         if let Some(w) = &mut self.work {
             let (path, i, n, j, m) = w.progress.clone();
             card(ui, |ui| {
@@ -172,44 +176,6 @@ if ui.button("Aguardar").clicked(){w.closing=false}
 if ui.button("Cancelar operação").clicked(){w.job.stop.store(true,Ordering::Release);w.closing=false}
 });
             }
-        } else if let Some(o) = &self.outcome {
-            ui.heading(&o.status);
-            ui.label(o.mode.label());
-            let s = &o.stats;
-            ui.columns(3, |c| {
-                metric(
-                    &mut c[0],
-                    "Analisados",
-                    format!("{}  ·  {}", s.found, short(s.bytes)),
-                );
-                metric(
-                    &mut c[1],
-                    "Excluídos • espaço estimado",
-                    format!("{}  ·  {}", s.deleted, short(s.freed)),
-                );
-                metric(&mut c[2], "Falhas", s.errors.to_string());
-            });
-            ui.label(format!(
-                "{} links ignorados   •   {} ausentes   •   {} ignorados",
-                s.links, s.missing, s.ignored
-            ));
-            let back = ui
-                .horizontal(|ui| {
-                    let back = primary(ui, "Voltar");
-                    if ui.button("Abrir log").clicked()
-                        && let Err(e) = open(&self.base.join(format!("logs/cleanup_{}.log", o.id)))
-                    {
-                        self.message = e.to_string()
-                    }
-                    back
-                })
-                .inner;
-            if back {
-                self.toast = None;
-                self.outcome = None;
-                self.rows.clear();
-                return;
-            }
         } else {
             ui.add_enabled_ui(!self.blocked && !self.maintaining(), |ui| {
                 ui.columns(2, |cols| {
@@ -238,49 +204,8 @@ if ui.button("Cancelar operação").clicked(){w.job.stop.store(true,Ordering::Re
                 });
             });
             ui.weak("CrashDumps participa apenas do modo avançado. Aplicativos abertos são preservados.");
-            return;
+            self.result_dialog(ui.ctx());
         }
-        if self.rows.is_empty() && self.review.is_none() {
-            return;
-        }
-        ScrollArea::both().max_height(320.).show(ui, |ui| {
-            Grid::new("results").striped(true).show(ui, |ui| {
-                for h in [
-                    "Destino",
-                    "Categoria",
-                    "Arquivos",
-                    "Tamanho",
-                    "Status",
-                    "Falhas",
-                    "Caminho",
-                ] {
-                    ui.strong(h);
-                }
-                ui.end_row();
-                for r in &self.rows {
-                    for v in [
-                        r.name.clone(),
-                        r.category.clone(),
-                        r.files.to_string(),
-                        match self.settings.unit {
-                            1 => format!("{} B", r.bytes),
-                            u @ 2..=4 => format!(
-                                "{:.2} {}",
-                                r.bytes as f64 / 1024f64.powi(u as i32 - 1),
-                                ["KiB", "MiB", "GiB"][u - 2]
-                            ),
-                            _ => size(r.bytes),
-                        },
-                        r.status.clone(),
-                        r.errors.to_string(),
-                        r.path.clone(),
-                    ] {
-                        ui.label(v);
-                    }
-                    ui.end_row();
-                }
-            });
-        });
         if let Some(review) = &mut self.review {
             let mut accept = false;
             let mut cancel = false;
@@ -293,6 +218,7 @@ ui.heading(format!("Revisar • {mode}"));
 ui.strong(format!("{files} arquivos   •   {} estimados",size(bytes)));
 ui.label("A exclusão é permanente e inclui subpastas. Cancelar depois não recupera arquivos removidos.");
 ScrollArea::vertical().max_height(ui.ctx().screen_rect().height()*0.48).show(ui,|ui|{
+if !review.bin.is_empty(){ui.strong(&review.bin);if let Some(i)=review.paths.iter().position(|v|v==cleanup::bin_scope::LABEL){ui.label("O Shell esvazia toda a Lixeira deste volume. Não será possível restaurar os itens. A contagem e o tamanho serão conferidos novamente.");ui.checkbox(&mut review.answers[i],"Autorizo esvaziar a Lixeira de C:");}}
 for row in self.rows.iter().filter(|r|r.files>0){
 ui.separator();
 ui.strong(format!("{} • {} arquivos • {}",row.name,row.files,size(row.bytes)));

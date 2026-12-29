@@ -72,9 +72,14 @@ fn verified(mut detail: &File, summary: &File, id: &str) -> Result<()> {
     detail.read_to_end(&mut tail)?;
     let summary = h.split_once('\n').map_or("", |(_, v)| v);
     if h.len() > 16384
-        || !["CleanUp 3.0.0 |", "CleanUp 3.1.0", "CleanUp 3.2.0 |"]
-            .iter()
-            .any(|v| head.starts_with(v))
+        || ![
+            "CleanUp 3.0.0 |",
+            "CleanUp 3.1.0",
+            "CleanUp 3.2.0 |",
+            "CleanUp 3.3.0 |",
+        ]
+        .iter()
+        .any(|v| head.starts_with(v))
         || !head.ends_with(&format!("| Execução {id} | Aguardando resumo"))
         || !String::from_utf8_lossy(&prefix[..n])
             .lines()
