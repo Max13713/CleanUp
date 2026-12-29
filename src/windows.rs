@@ -139,9 +139,18 @@ pub fn running(names: &[String]) -> Result<bool> {
     }
 }
 fn open(path: &Path, delete: bool) -> Result<File> {
+    open_checked(path, delete, false)
+}
+fn open_checked(path: &Path, delete: bool, exclusive: bool) -> Result<File> {
     let file = OpenOptions::new()
-        .access_mode(FILE_READ_ATTRIBUTES | if delete { DELETE } else { 0 })
-        .share_mode(if delete {
+        .access_mode(
+            FILE_READ_ATTRIBUTES
+                | if exclusive { FILE_READ_DATA } else { 0 }
+                | if delete { DELETE } else { 0 },
+        )
+        .share_mode(if exclusive {
+            0
+        } else if delete {
             FILE_SHARE_READ
         } else {
             FILE_SHARE_READ | FILE_SHARE_WRITE
@@ -220,6 +229,16 @@ pub fn remove(path: &Path, expected: [u64; 4]) -> Result<()> {
     if identity(&file)? != expected {
         return Err(invalid("Arquivo alterado"));
     }
+    dispose(file, path)
+}
+pub fn lock_log(path: &Path, expected: [u64; 4]) -> Result<File> {
+    let file = open_checked(path, true, true)?;
+    if identity(&file)? != expected {
+        return Err(invalid("Registro alterado"));
+    }
+    Ok(file)
+}
+pub fn dispose(file: File, path: &Path) -> Result<()> {
     let flag = FILE_DISPOSITION_INFO { DeleteFile: true };
     // Delete by validated handle, never reopen the name for deletion.
     if unsafe {
@@ -237,5 +256,27 @@ pub fn remove(path: &Path, expected: [u64; 4]) -> Result<()> {
     if path.try_exists()? {
         return Err(invalid("Exclusão não confirmada"));
     }
+    Ok(())
+}
+
+pub fn show_local(path: &Path) -> Result<()> {
+    let windows = known(FOLDERID_Windows)?;
+    let dir = path.is_dir();
+    let _locks = guard(if dir {
+        path
+    } else {
+        path.parent().ok_or(invalid("Sem diretório"))?
+    })?;
+    if !dir {
+        stamp(path)?;
+    }
+    let command = if dir {
+        "explorer.exe"
+    } else {
+        "System32\\notepad.exe"
+    };
+    std::process::Command::new(windows.join(command))
+        .arg(path)
+        .spawn()?;
     Ok(())
 }

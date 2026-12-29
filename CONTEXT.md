@@ -13,3 +13,19 @@ Próxima validação em Windows x64 isolado: executar cargo test --locked, compa
 ## Organização do repositório
 
 O projeto Cargo fica na raiz, com `src/`, `tests/` e `config/`. A referência 2.3.1 fica em `legacy/2.3.1/`, e a distribuição Windows x64 3.0.0 previamente versionada fica em `dist/3.0.0-windows-x64/`. A reorganização não altera a lógica nem a versão do programa. O planejamento da interface gráfica está em `docs/ROADMAP.md`.
+
+## 3.1.0-beta.1
+
+A branch develop/3.1 integra a base Rust local e a organização da main em cabb45e. src/engine.rs concentra a autorização, seleção, inventário e cancelamento. src/gui/ contém os componentes e páginas. src/services.rs lê históricos, configurações e unidades. Os trabalhos usam canais e sinal atômico. Durante o inventário o total individual é desconhecido, por isso a interface exibe atividade e contagem. Durante a exclusão o total vem do inventário.
+
+A distribuição GNU usa eframe/glow, gráficos desenhados no egui, rfd, window-vibrancy e ícone incorporado por windres. O desfoque nativo não expõe ajuste contínuo. As métricas históricas vêm dos resumos de texto existentes. Não há telemetria.
+
+Validado em Linux com testes automatizados, compilação cruzada e inspeção visual da janela. A validação nativa em Windows 10 e 11 segue pendente. Não promover para estável antes dos testes nativos.
+
+## 3.2.0 em validação
+
+A branch develop/3.2 parte de f9dc7d4 em develop/3.1. Mantivemos egui/eframe e o motor Rust, com mensagens para revisão, progresso e resultados. O canal de autorização pertence à operação. Cada personalizado precisa de aceite no mesmo diálogo. As confirmações textuais foram substituídas na interface gráfica.
+
+O ícone vem do original fornecido pelo responsável. Os materiais nativos dependem da composição do Windows e usam fundo sólido como alternativa. Histórico fica em Configurações. A retenção opcional trata somente pares completos, revalidados por identidade e bloqueados antes da remoção. Meses seguem o calendário local. Não há serviço de limpeza.
+
+A verificação de versões consulta o GitHub com consentimento e não executa downloads de instaladores. Os testes locais e a compilação cruzada não substituem a validação nativa de NTFS, bandeja, inicialização, DPI e transparência.

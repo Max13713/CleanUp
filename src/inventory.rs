@@ -32,7 +32,14 @@ pub struct Inventory {
     pub errors: Vec<String>,
     pub bytes: u64,
 }
-pub fn scan(root: &Path, mut progress: impl FnMut(usize)) -> Result<Inventory> {
+pub fn scan(root: &Path, progress: impl FnMut(usize)) -> Result<Inventory> {
+    scan_until(root, progress, || false)
+}
+pub fn scan_until(
+    root: &Path,
+    mut progress: impl FnMut(usize),
+    stop: impl Fn() -> bool,
+) -> Result<Inventory> {
     let mut inv = Inventory::default();
     let mut stack = vec![root.to_owned()];
     #[cfg(windows)]
@@ -40,12 +47,18 @@ pub fn scan(root: &Path, mut progress: impl FnMut(usize)) -> Result<Inventory> {
     #[cfg(unix)]
     platform::guard(root)?;
     while let Some(dir) = stack.pop() {
+        if stop() {
+            break;
+        }
         let visit = || -> Result<()> {
             #[cfg(windows)]
             let _guard = platform::guard(&dir)?;
             #[cfg(unix)]
             platform::guard(&dir)?;
             for item in fs::read_dir(&dir)? {
+                if stop() {
+                    break;
+                }
                 let p = item?.path();
                 let m = fs::symlink_metadata(&p)?;
                 #[cfg(windows)]
