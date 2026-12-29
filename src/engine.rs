@@ -32,12 +32,13 @@ pub struct Row {
 pub enum Event {
     Progress(String, usize, usize, usize, usize),
     Row(Row),
-    Review(Vec<String>, std::sync::mpsc::Sender<Vec<String>>),
+    Review(String, Vec<String>, std::sync::mpsc::Sender<Vec<String>>),
     Counters(usize, u64),
     Done(Result<Outcome>),
 }
 #[derive(Default)]
 pub struct Stats {
+    pub bin: String,
     pub found: usize,
     pub bytes: u64,
     pub deleted: usize,
@@ -101,6 +102,7 @@ pub fn busy(names: &[String]) -> Result<bool> {
 pub struct Job {
     pub mode: Mode,
     pub disabled: BTreeSet<String>,
+    pub recycle: bool,
     pub hidden: bool,
     pub stop: AtomicBool,
 }
@@ -136,7 +138,7 @@ impl Job {
         } else {
             status
         };
-        let summary = format!("{status}\n{}", stats.summary());
+        let summary = format!("{status}\n{}\n{}", stats.summary(), stats.bin);
         logs.finish(&summary)?;
         Ok(Outcome {
             status,
@@ -159,7 +161,8 @@ impl Job {
             .enumerate()
             .filter(|(_, t)| !self.disabled.contains(&t.raw) && (!t.advanced || self.mode.advanced))
             .collect();
-        if selected.is_empty() {
+        let recycle = self.recycle && self.mode.advanced;
+        if selected.is_empty() && !recycle {
             return Err(invalid("Nenhum destino ativo neste modo"));
         }
         let mut plans = vec![];
@@ -262,14 +265,37 @@ impl Job {
         if self.cancelled() {
             return Ok("Cancelada");
         }
+        use crate::bin_scope;
+        let mut bin = None;
+        if recycle {
+            match bin_scope::query() {
+                Ok(snapshot) => {
+                    s.bin = format!(
+                        "{} • {} itens • {}",
+                        bin_scope::LABEL,
+                        snapshot.items,
+                        size(snapshot.bytes)
+                    );
+                    if snapshot.items > 0 && self.mode.clean {
+                        bin = Some(snapshot);
+                        custom.push(bin_scope::LABEL.into());
+                    }
+                }
+                Err(e) => {
+                    s.errors += 1;
+                    s.bin = format!("Lixeira indisponível • {e}");
+                }
+            }
+            logs.event(&s.bin)?;
+        }
         if !self.mode.clean {
             return Ok("Simulação concluída");
         }
-        if plans.is_empty() {
+        if plans.is_empty() && bin.is_none() {
             return Ok("Nenhum arquivo disponível");
         }
         let (tx, rx) = std::sync::mpsc::channel();
-        send(Event::Review(custom.clone(), tx));
+        send(Event::Review(s.bin.clone(), custom.clone(), tx));
         loop {
             if self.cancelled() {
                 return Ok("Cancelada");
@@ -332,6 +358,19 @@ impl Job {
             ))?;
             send(Event::Row(row))
         }
+        if let Some(snapshot) = bin {
+            if self.cancelled() {
+                return Ok("Cancelada");
+            }
+            match bin_scope::apply(snapshot, || self.cancelled()) {
+                Ok(()) => s.bin.push_str(" • esvaziada, espaço liberado não medido"),
+                Err(e) => {
+                    s.errors += 1;
+                    s.bin.push_str(&format!(" • {e}"))
+                }
+            }
+            logs.event(&s.bin)?;
+        }
         Ok("Limpeza concluída")
     }
 }
@@ -353,6 +392,7 @@ mod tests {
         let mut job = Job {
             mode: Mode::default(),
             disabled: BTreeSet::new(),
+            recycle: false,
             hidden: false,
             stop: false.into(),
         };
@@ -377,7 +417,7 @@ mod tests {
             &mut logs,
             &mut stats,
             |ev| match ev {
-                Event::Review(_, tx) => tx.send(vec![]).unwrap(),
+                Event::Review(_, _, tx) => tx.send(vec![]).unwrap(),
                 Event::Progress(_, _, _, _, 1) => job.stop.store(true, Ordering::Release),
                 _ => (),
             },
@@ -405,6 +445,7 @@ mod tests {
                 clean: true,
             },
             disabled: all.iter().map(|t| t.raw.clone()).collect(),
+            recycle: false,
             hidden: false,
             stop: false.into(),
         };
@@ -417,7 +458,7 @@ mod tests {
                 &mut logs,
                 &mut s,
                 |ev| match ev {
-                    Event::Review(paths, tx) => {
+                    Event::Review(_, paths, tx) => {
                         tx.send(if valid { paths } else { vec![] }).unwrap()
                     }
                     Event::Progress(_, _, _, 2, 3) => job.stop.store(true, Ordering::Release),

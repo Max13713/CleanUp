@@ -110,6 +110,7 @@ pub struct App {
     calendar: records::Calendar,
     effect: Option<(usize, bool)>,
     glass_ok: bool,
+    recycle: bool,
     blocked: bool,
 }
 impl App {
@@ -175,6 +176,7 @@ impl App {
             calendar: Default::default(),
             effect: None,
             glass_ok: false,
+            recycle: false,
             blocked,
         }
     }

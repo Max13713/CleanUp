@@ -8,4 +8,5 @@ pub use std::io::Error;
 pub fn invalid(msg: &str) -> Error {
     Error::other(msg.to_owned())
 }
+pub mod bin_scope;
 pub mod engine;

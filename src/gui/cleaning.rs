@@ -9,6 +9,7 @@ pub(super) struct Work {
     progress: (String, usize, usize, usize, usize),
 }
 pub(super) struct Review {
+    bin: String,
     paths: Vec<String>,
     answers: Vec<bool>,
     first: bool,
@@ -22,6 +23,7 @@ impl App {
         let job = Arc::new(Job {
             mode,
             disabled: self.disabled.clone(),
+            recycle: self.recycle,
             hidden: self.settings.hidden,
             stop: false.into(),
         });
@@ -78,8 +80,9 @@ impl App {
                     }
                 }
                 Event::Progress(path, i, n, j, m) => w.progress = (path, i, n, j, m),
-                Event::Review(paths, tx) => {
+                Event::Review(bin, paths, tx) => {
                     self.review = Some(Review {
+                        bin,
                         answers: vec![false; paths.len()],
                         paths,
                         first: true,
@@ -175,6 +178,9 @@ if ui.button("Cancelar operação").clicked(){w.job.stop.store(true,Ordering::Re
         } else if let Some(o) = &self.outcome {
             ui.heading(&o.status);
             ui.label(o.mode.label());
+            if !o.stats.bin.is_empty() {
+                ui.label(&o.stats.bin);
+            }
             let s = &o.stats;
             ui.columns(3, |c| {
                 metric(
@@ -293,6 +299,7 @@ ui.heading(format!("Revisar • {mode}"));
 ui.strong(format!("{files} arquivos   •   {} estimados",size(bytes)));
 ui.label("A exclusão é permanente e inclui subpastas. Cancelar depois não recupera arquivos removidos.");
 ScrollArea::vertical().max_height(ui.ctx().screen_rect().height()*0.48).show(ui,|ui|{
+if !review.bin.is_empty(){ui.strong(&review.bin);if let Some(i)=review.paths.iter().position(|v|v==cleanup::bin_scope::LABEL){ui.label("O Shell esvazia toda a Lixeira deste volume. Não será possível restaurar os itens. A contagem e o tamanho serão conferidos novamente.");ui.checkbox(&mut review.answers[i],"Autorizo esvaziar a Lixeira de C:");}}
 for row in self.rows.iter().filter(|r|r.files>0){
 ui.separator();
 ui.strong(format!("{} • {} arquivos • {}",row.name,row.files,size(row.bytes)));

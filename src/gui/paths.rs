@@ -225,6 +225,12 @@ impl App {
             return;
         }
         let old = self.disabled.clone();
+        settings::toggle(
+            ui,
+            "Lixeira • C: • usuário atual",
+            "Somente avançado nesta sessão. Fora de Ativar todos.",
+            &mut self.recycle,
+        );
         ui.horizontal_wrapped(|ui|{
 if ui.button("Validar configuração").clicked(){
 let result=read_targets(&self.base).and_then(|all|{self.disabled=read(&self.base,"selection.json")?;self.targets=all;Ok(())});
@@ -232,7 +238,7 @@ self.blocked=result.is_err();self.message=match result{Ok(())=>"Definições vá
 }
 if self.blocked{return}
 if ui.button("Ativar todos").clicked(){self.disabled.clear()}
-if ui.button("Desativar todos").clicked(){self.disabled=self.targets.iter().map(|t|t.raw.clone()).collect()}
+if ui.button("Desativar todos").clicked(){self.recycle=false;self.disabled=self.targets.iter().map(|t|t.raw.clone()).collect()}
 if ui.button("Restaurar padrão").clicked(){self.reset_targets=true}
 if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.targets.len(),advanced:true,..Default::default()})}
 });
