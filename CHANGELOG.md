@@ -1,6 +1,7 @@
 # Histórico
 ## 3.2.0 — em validação
 - Base de desenvolvimento derivada da 3.1.
+- Integração opcional com sessão e bandeja no Windows.
 - Central pesquisável com preferências persistentes e inspeção de segurança.
 - Navegação recolhível com cinco áreas e dashboard de dados locais.
 - Barra de título personalizada e redimensionamento.

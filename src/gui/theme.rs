@@ -32,7 +32,7 @@ pub(super) fn palette(ctx: &Context, dark: bool, alpha: u8, accent: [u8; 3]) -> 
         (&mut v.widgets.open, hover),
     ] {
         w.corner_radius = 8.into();
-        w.bg_fill = c;
+        w.bg_fill = if c == panel { line } else { hover };
         w.weak_bg_fill = surface(c);
         w.bg_stroke = Stroke::new(1_f32, line);
         w.fg_stroke.color = text;

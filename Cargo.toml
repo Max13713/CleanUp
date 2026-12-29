@@ -17,6 +17,7 @@ tempfile = "3"
 
 [target.'cfg(windows)'.dependencies]
 rfd = "0.15"
+winreg = "0.55"
 tray-icon = {version="0.21", default-features=false}
 ureq = "3"
 semver = "1"

@@ -9,12 +9,21 @@ fn main() -> eframe::Result {
         .with_inner_size([1180., 760.])
         .with_min_inner_size([900., 600.])
         .with_transparent(true);
+    let app = gui::App::new();
+    #[cfg(windows)]
+    let (app, viewport) = {
+        let mut a = app;
+        let Some(v) = a.native_options(viewport) else {
+            return Ok(());
+        };
+        (a, v)
+    };
     eframe::run_native(
         "CleanUp",
         eframe::NativeOptions {
             viewport,
             ..Default::default()
         },
-        Box::new(|_| Ok(Box::new(gui::App::new()))),
+        Box::new(|_| Ok(Box::new(app))),
     )
 }

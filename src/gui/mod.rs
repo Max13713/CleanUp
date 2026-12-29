@@ -1,3 +1,5 @@
+#[cfg(windows)]
+mod desktop;
 mod settings;
 mod titlebar;
 use crate::services::*;
@@ -76,6 +78,8 @@ fn nav_icon(ui: &Ui, i: usize, c: Pos2, color: Color32) {
     }
 }
 pub struct App {
+    #[cfg(windows)]
+    desktop: desktop::Desktop,
     base: PathBuf,
     settings: Settings,
     disabled: Selection,
@@ -136,6 +140,8 @@ impl App {
         });
         Self {
             base,
+            #[cfg(windows)]
+            desktop: Default::default(),
             settings,
             disabled,
             targets,
@@ -216,6 +222,8 @@ impl eframe::App for App {
         [0.; 4]
     }
     fn update(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
+        #[cfg(windows)]
+        self.desktop_tick(ctx);
         let bg = self.theme(ctx, frame);
         self.poll(ctx);
         titlebar::show(ctx);

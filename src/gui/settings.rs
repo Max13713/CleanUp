@@ -117,7 +117,8 @@ impl App {
                         [194., 38.],
                         Button::new(*label)
                             .selected(this.category == i)
-                            .frame(this.category == i),
+                            .frame(this.category == i)
+                            .corner_radius(12),
                     )
                     .clicked()
                 {
@@ -169,7 +170,47 @@ impl App {
         let s = &mut self.settings;
         match self.category {
             0 => {
-                ui.label("CleanUp portátil para Windows x64. A limpeza é sempre manual.");
+                #[cfg(windows)]
+                {
+                    let mut enabled = self.desktop.startup;
+                    toggle(
+                        ui,
+                        "Iniciar com o Windows",
+                        "Abre apenas o aplicativo na sua sessão.",
+                        &mut enabled,
+                    );
+                    if enabled != self.desktop.startup {
+                        match desktop::set_start(enabled) {
+                            Ok(()) => self.desktop.startup = enabled,
+                            Err(e) => self.message = e.to_string(),
+                        }
+                    }
+                    toggle(
+                        ui,
+                        "Iniciar minimizado",
+                        "Mantém o aplicativo acessível pela barra de tarefas.",
+                        &mut s.minimized,
+                    );
+                    toggle(
+                        ui,
+                        "Ao fechar, enviar à bandeja",
+                        "Use o menu da bandeja para encerrar por completo.",
+                        &mut s.tray,
+                    );
+                    toggle(
+                        ui,
+                        "Lembrar janela",
+                        "Restaura tamanho e posição ao iniciar.",
+                        &mut s.remember,
+                    );
+                    toggle(
+                        ui,
+                        "Apenas uma instância",
+                        "Aplica-se na próxima inicialização.",
+                        &mut s.single,
+                    );
+                }
+                ui.label("A limpeza é sempre manual. Os controles de sessão exigem Windows.");
             }
             1 => {
                 choice(
