@@ -203,6 +203,9 @@ impl Job {
                     Ok(inv) => {
                         if self.hidden {
                             for (p, _) in &inv.files {
+                                if self.cancelled() {
+                                    break;
+                                }
                                 #[cfg(windows)]
                                 let hidden = {
                                     use std::os::windows::fs::MetadataExt;

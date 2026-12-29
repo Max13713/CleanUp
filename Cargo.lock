@@ -582,6 +582,7 @@ dependencies = [
  "chrono",
  "csv",
  "eframe",
+ "raw-window-handle",
  "rfd",
  "semver",
  "serde",

@@ -240,6 +240,9 @@ if ui.button("Cancelar operação").clicked(){w.job.stop.store(true,Ordering::Re
             ui.weak("CrashDumps participa apenas do modo avançado. Aplicativos abertos são preservados.");
             return;
         }
+        if self.rows.is_empty() && self.review.is_none() {
+            return;
+        }
         ScrollArea::both().max_height(320.).show(ui, |ui| {
             Grid::new("results").striped(true).show(ui, |ui| {
                 for h in [

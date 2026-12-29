@@ -104,7 +104,7 @@ impl App {
         }
         Some(vp)
     }
-    pub(super) fn desktop_tick(&mut self, ctx: &Context) {
+    pub(super) fn desktop_tick(&mut self, ctx: &Context, frame: &eframe::Frame) {
         if !self.desktop.started {
             self.desktop.started = true;
             match startup() {
@@ -117,8 +117,22 @@ impl App {
             let (tx, rx) = mpsc::channel();
             self.desktop.events = Some(rx);
             let wake = ctx.clone();
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            let hwnd = frame
+                .window_handle()
+                .ok()
+                .and_then(|handle| match handle.as_raw() {
+                    RawWindowHandle::Win32(w) => Some(w.hwnd.get()),
+                    _ => None,
+                });
             MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
                 let _ = tx.send(e.id.0);
+                // Hidden windows may not receive repaint events until restored.
+                if let Some(hwnd) = hwnd {
+                    unsafe {
+                        ShowWindowAsync(hwnd as HWND, SW_RESTORE);
+                    }
+                }
                 wake.request_repaint()
             }));
         }

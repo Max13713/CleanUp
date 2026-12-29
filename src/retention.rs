@@ -213,3 +213,38 @@ fn pairs_only() -> Result<()> {
     assert!(preview(t.path(), None)?.is_empty());
     Ok(())
 }
+#[test]
+fn ignores_orphans_hardlinks_and_nested_files() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path().join("logs");
+    let mut log = cleanup::logger::Logs::new(&dir, "NORMAL")?;
+    log.finish("Limpeza concluída\nArquivos excluídos: 0\nLinks ignorados: 0 | Falhas: 0")?;
+    let path = dir.join(format!("cleanup_{}.log", log.id));
+    drop(log);
+    let nested = dir.join("nested");
+    fs::create_dir(&nested)?;
+    fs::hard_link(&path, nested.join("link"))?;
+    assert!(preview(tmp.path(), None)?.is_empty());
+    fs::rename(&path, nested.join("original"))?;
+    assert!(preview(tmp.path(), None)?.is_empty());
+    assert!(nested.join("link").exists());
+    Ok(())
+}
+#[cfg(windows)]
+#[test]
+fn locked_log_protects_both_files() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path().join("logs");
+    let mut log = cleanup::logger::Logs::new(&dir, "NORMAL")?;
+    log.finish("Limpeza concluída\nArquivos excluídos: 0\nLinks ignorados: 0 | Falhas: 0")?;
+    drop(log);
+    let pair = preview(tmp.path(), None)?.pop().unwrap();
+    let [a, b] = pair.paths(&dir);
+    let lock = File::open(&b)?;
+    assert!(remove_pair(&dir, &pair).is_err());
+    assert!(a.exists() && b.exists());
+    drop(lock);
+    remove_pair(&dir, &pair)?;
+    assert!(!a.exists() && !b.exists());
+    Ok(())
+}

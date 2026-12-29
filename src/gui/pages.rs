@@ -15,7 +15,7 @@ impl App {
 card(&mut c[0],|ui|{
 ui.horizontal_wrapped(|ui|{
 ui.strong("Armazenamento");
-for (i,(name,_,_)) in self.drives.iter().enumerate(){if ui.selectable_value(&mut self.settings.drive,i,name).changed(){if let Err(e)=write(&self.base,"settings.json",&self.settings){self.message=e.to_string()}}}
+for (i,(name,_,_)) in self.drives.iter().enumerate(){if ui.selectable_value(&mut self.settings.drive,i,name).changed() && let Err(e)=write(&self.base,"settings.json",&self.settings){self.message=e.to_string()}}
 });
 if let Some((_,cap,free))=self.drives.get(self.settings.drive).or(self.drives.first()){
 let used=cap.saturating_sub(*free);

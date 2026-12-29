@@ -205,7 +205,7 @@ impl App {
                 .show(ui, |ui| {
                     for name in cal.files.iter().flatten().filter(|n| {
                         n.to_lowercase().contains(&self.search.to_lowercase())
-                            && n.contains(&cal.filter)
+                            && matches_date(n, &cal.filter)
                     }) {
                         found = true;
                         if ui.selectable_label(false, name).clicked() {
@@ -415,4 +415,18 @@ confirm=ui.add_enabled(*enable||!items.is_empty(),Button::new(if *enable{"Ativar
     pub(super) fn maintaining(&self) -> bool {
         self.maintenance.rx.is_some() || self.maintenance.pending.is_some()
     }
+}
+
+fn matches_date(name: &str, filter: &str) -> bool {
+    filter.is_empty()
+        || name
+            .split_once('_')
+            .is_some_and(|(_, stamp)| stamp.starts_with(filter))
+}
+#[test]
+fn filters_by_operation_date() {
+    for key in ["", "2024", "2024-02", "2024-02-29"] {
+        assert!(matches_date("history_2024-02-29_14-00-00-123.log", key));
+    }
+    assert!(!matches_date("cleanup_2023-02-28_20-24-00-000.log", "2024"));
 }

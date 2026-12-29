@@ -20,6 +20,7 @@ tempfile = "3"
 [target.'cfg(windows)'.dependencies]
 rfd = "0.15"
 winreg = "0.55"
+raw-window-handle = "0.6"
 tray-icon = {version="0.21", default-features=false}
 csv = "1"
 window-vibrancy = "0.6"

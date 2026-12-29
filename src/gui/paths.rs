@@ -233,7 +233,7 @@ self.blocked=result.is_err();self.message=match result{Ok(())=>"Definições vá
 if self.blocked{return}
 if ui.button("Ativar todos").clicked(){self.disabled.clear()}
 if ui.button("Desativar todos").clicked(){self.disabled=self.targets.iter().map(|t|t.raw.clone()).collect()}
-if ui.button("Restaurar padrão").clicked(){self.disabled=self.targets.iter().skip(16).map(|t|t.raw.clone()).collect()}
+if ui.button("Restaurar padrão").clicked(){self.reset_targets=true}
 if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.targets.len(),advanced:true,..Default::default()})}
 });
         if self.blocked {
@@ -252,69 +252,85 @@ if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.t
                 ui.selectable_value(&mut self.state, i, *label);
             }
         });
+        if self.reset_targets {
+            let dialog=Modal::new(Id::new("reset_selection")).show(ui.ctx(),|ui|{
+ ui.heading("Restaurar seleção?");
+ ui.label("Os 16 destinos oficiais serão ativados e os personalizados serão desativados. Os cadastros serão preservados.");
+ if ui.button("Cancelar").clicked(){self.reset_targets=false;}
+ if ui.button("Restaurar seleção").clicked(){self.disabled=self.targets.iter().skip(16).map(|t|t.raw.clone()).collect();self.reset_targets=false;}
+ });
+            if dialog.should_close() {
+                self.reset_targets = false;
+            }
+        }
         ScrollArea::horizontal().show(ui, |ui| {
-            Grid::new("paths").striped(true).show(ui, |ui| {
-                for title in [
-                    "Ativo",
-                    "Nome",
-                    "Tipo",
-                    "Modo",
-                    "Status",
-                    "Ações",
-                    "Processos",
-                    "Caminho",
-                ] {
-                    ui.strong(title);
-                }
-                ui.end_row();
-                for (i, t) in self.targets.iter().enumerate() {
-                    let mut on = !self.disabled.contains(&t.raw);
-                    if self.filter == 1 && i >= 16
-                        || self.filter == 2 && i < 16
-                        || self.state == 1 && !on
-                        || self.state == 2 && on
-                        || !t
-                            .line()
-                            .to_lowercase()
-                            .contains(&self.search.to_lowercase())
-                    {
-                        continue;
+            Grid::new("paths")
+                .min_row_height(30.)
+                .spacing(vec2(15., 5.))
+                .striped(true)
+                .show(ui, |ui| {
+                    for title in [
+                        "Ativo",
+                        "Nome",
+                        "Tipo",
+                        "Modo",
+                        "Status",
+                        "Ações",
+                        "Processos",
+                        "Caminho",
+                    ] {
+                        ui.strong(title);
                     }
-                    if ui.checkbox(&mut on, "").changed() {
-                        if on {
-                            self.disabled.remove(&t.raw);
-                        } else {
-                            self.disabled.insert(t.raw.clone());
+                    ui.end_row();
+                    for (i, t) in self.targets.iter().enumerate() {
+                        let mut on = !self.disabled.contains(&t.raw);
+                        if self.filter == 1 && i >= 16
+                            || self.filter == 2 && i < 16
+                            || self.state == 1 && !on
+                            || self.state == 2 && on
+                            || !t
+                                .line()
+                                .to_lowercase()
+                                .contains(&self.search.to_lowercase())
+                        {
+                            continue;
                         }
-                    }
-                    ui.label(&t.name);
-                    ui.label(if i < 16 { "Oficial" } else { "Personalizado" });
-                    ui.label(if t.advanced { "Avançado" } else { "Normal" });
-                    ui.label(if on { "Ativo" } else { "Inativo" });
-                    ui.horizontal(|ui| {
-                        if i < 16 {
-                            ui.weak("Protegido");
-                        } else if cfg!(windows) {
-                            for (label, remove) in [("Editar", false), ("Remover", true)] {
-                                if ui.small_button(label).clicked() {
-                                    self.editor = Some(Editor {
-                                        index: i,
-                                        name: t.name.clone(),
-                                        path: t.raw.clone(),
-                                        apps: t.processes.join(";"),
-                                        advanced: t.advanced,
-                                        remove,
-                                        ..Default::default()
-                                    })
-                                }
+                        settings::switch(ui, &mut on, &t.name);
+                        if on == self.disabled.contains(&t.raw) {
+                            if on {
+                                self.disabled.remove(&t.raw);
+                            } else {
+                                self.disabled.insert(t.raw.clone());
                             }
                         }
-                    });
-                    ui.label(t.processes.join(";"));
-                    ui.label(&t.raw);
-                    ui.end_row();
-                }
-            });
+                        ui.label(&t.name);
+                        ui.label(if i < 16 { "Oficial" } else { "Personalizado" });
+                        ui.label(if t.advanced { "Avançado" } else { "Normal" });
+                        ui.label(if on { "Ativo" } else { "Inativo" });
+                        ui.horizontal(|ui| {
+                            if i < 16 {
+                                ui.weak("Protegido");
+                            } else if cfg!(windows) {
+                                for (label, remove) in [("Editar", false), ("Remover", true)] {
+                                    if ui.small_button(label).clicked() {
+                                        self.editor = Some(Editor {
+                                            index: i,
+                                            name: t.name.clone(),
+                                            path: t.raw.clone(),
+                                            apps: t.processes.join(";"),
+                                            advanced: t.advanced,
+                                            remove,
+                                            ..Default::default()
+                                        })
+                                    }
+                                }
+                            }
+                        });
+                        ui.label(t.processes.join(";"));
+                        ui.label(&t.raw);
+                        ui.end_row();
+                    }
+                });
         });
         if self.disabled != old {
             self.rows.clear();

@@ -292,3 +292,11 @@ fn preferences() -> Result<()> {
     assert_eq!(read::<Settings>(tmp.path(), "settings.json")?.scale, 1.3);
     Ok(())
 }
+#[test]
+fn previous_settings_keep_choices_without_opt_ins() -> Result<()> {
+    let settings: Settings =
+        serde_json::from_str(r#"{"theme":2,"scale":1.25,"compact":true,"accent":[45,119,235]}"#)?;
+    assert!(settings.compact && settings.theme == 2 && settings.scale == 1.25);
+    assert!(!settings.retention.enabled && !settings.tray && !settings.automatic);
+    Ok(())
+}

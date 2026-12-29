@@ -115,10 +115,14 @@ impl App {
                 if ui
                     .add_sized(
                         [194., 38.],
-                        Button::new(*label)
-                            .selected(this.category == i)
-                            .frame(this.category == i)
-                            .corner_radius(12),
+                        Button::new(if this.category == i {
+                            RichText::new(*label).color(theme::ink(ui.visuals().selection.bg_fill))
+                        } else {
+                            RichText::new(*label)
+                        })
+                        .selected(this.category == i)
+                        .frame(this.category == i)
+                        .corner_radius(12),
                     )
                     .clicked()
                 {

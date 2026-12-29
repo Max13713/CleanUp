@@ -87,8 +87,10 @@ pub struct App {
     disabled: Selection,
     targets: Vec<Target>,
     page: usize,
+    expanded: bool,
     category: usize,
     query: String,
+    reset_targets: bool,
     restore: bool,
     message: String,
     records: Vec<Record>,
@@ -150,8 +152,10 @@ impl App {
             disabled,
             targets,
             page: 0,
+            expanded: false,
             category: 1,
             query: String::new(),
+            reset_targets: false,
             restore: false,
             message,
             records,
@@ -229,13 +233,14 @@ impl eframe::App for App {
     }
     fn update(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
         #[cfg(windows)]
-        self.desktop_tick(ctx);
+        self.desktop_tick(ctx, frame);
         let bg = self.theme(ctx, frame);
         self.poll(ctx);
         self.updates.tick(ctx, &self.settings);
         self.maintenance(ctx);
         titlebar::show(ctx);
-        let compact = self.page == 4 || self.settings.compact || ctx.screen_rect().width() < 970.;
+        let compact = self.settings.compact
+            || (!self.expanded && (self.page == 4 || ctx.screen_rect().width() < 970.));
         SidePanel::left("nav")
             .exact_width(if compact { 68. } else { 218. })
             .resizable(false)
@@ -250,6 +255,7 @@ impl eframe::App for App {
                     .on_hover_text("Recolher ou expandir")
                     .clicked()
                 {
+                    self.expanded = compact;
                     self.settings.compact = !compact;
                     self.persist()
                 }
@@ -326,6 +332,7 @@ impl eframe::App for App {
                         );
                     }
                     if response.clicked() {
+                        self.expanded = false;
                         self.page = i;
                         self.search.clear();
                         self.detail = None;
