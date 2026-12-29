@@ -263,7 +263,7 @@ if cfg!(windows)&&primary(ui,"+ Adicionar"){self.editor=Some(Editor{index:self.t
  ui.heading("Restaurar seleção?");
  ui.label("Os 16 destinos oficiais serão ativados e os personalizados serão desativados. Os cadastros serão preservados.");
  if ui.button("Cancelar").clicked(){self.reset_targets=false;}
- if ui.button("Restaurar seleção").clicked(){self.disabled=self.targets.iter().skip(16).map(|t|t.raw.clone()).collect();self.reset_targets=false;}
+ if ui.button("Restaurar seleção").clicked(){self.recycle=false;self.disabled=self.targets.iter().skip(16).map(|t|t.raw.clone()).collect();self.reset_targets=false;}
  });
             if dialog.should_close() {
                 self.reset_targets = false;

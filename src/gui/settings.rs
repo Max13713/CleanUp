@@ -82,7 +82,7 @@ pub(super) fn row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mu
         ui.painter().rect_stroke(
             response.rect,
             9.,
-            Stroke::new(1., ui.visuals().selection.bg_fill),
+            Stroke::new(1_f32, ui.visuals().selection.bg_fill),
             StrokeKind::Inside,
         );
     }
@@ -296,7 +296,12 @@ impl App {
                     "Limpeza concluída",
                     "Falhas comuns",
                 ]) {
-                    toggle(ui, label, "Mostrar aviso temporário na janela.", flag);
+                    toggle(
+                        ui,
+                        label,
+                        "Marcar como nova na central de notificações.",
+                        flag,
+                    );
                 }
                 ui.label("Erros críticos continuam visíveis nos resultados.");
             }

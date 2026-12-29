@@ -1,3 +1,4 @@
+mod alerts;
 #[cfg(windows)]
 mod desktop;
 mod records;
@@ -97,8 +98,12 @@ pub struct App {
     drives: Vec<(String, u64, u64)>,
     rows: Vec<Row>,
     updates: updates::Check,
-    toast: Option<(Instant, String)>,
-    outcome: Option<Outcome>,
+    alerts: alerts::Center,
+    result_since: Instant,
+    leaving: bool,
+    first_result: bool,
+    focus_before: Option<Id>,
+    outcome: Option<Result<Outcome>>,
     work: Option<cleaning::Work>,
     review: Option<cleaning::Review>,
     editor: Option<paths::Editor>,
@@ -163,7 +168,11 @@ impl App {
             drives: drives(),
             rows: vec![],
             updates: Default::default(),
-            toast: None,
+            alerts: Default::default(),
+            result_since: Instant::now(),
+            leaving: false,
+            first_result: false,
+            focus_before: None,
             outcome: None,
             work: None,
             review: None,
@@ -252,7 +261,7 @@ impl eframe::App for App {
                     self.settings.compact = !compact;
                     self.persist()
                 }
-                ui.add_space(10.);
+                self.alerts.bell(ui, compact);
                 for (i, title) in NAV.iter().enumerate() {
                     if i == 3 {
                         continue;
@@ -263,7 +272,10 @@ impl eframe::App for App {
                     }
                     let response = ui
                         .add_enabled(
-                            self.work.is_none() && self.editor.is_none() && !self.maintaining(),
+                            self.outcome.is_none()
+                                && self.work.is_none()
+                                && self.editor.is_none()
+                                && !self.maintaining(),
                             Button::new("")
                                 .frame(false)
                                 .corner_radius(9)
@@ -342,21 +354,11 @@ impl eframe::App for App {
                 });
             });
         self.content(ctx, bg);
-        if let Some((until, text)) = &self.toast {
-            if let Some(left) = until.checked_duration_since(Instant::now()) {
-                ctx.request_repaint_after(left);
-                Area::new(Id::new("toast"))
-                    .anchor(Align2::RIGHT_BOTTOM, [-22., -22.])
-                    .order(Order::Foreground)
-                    .interactable(false)
-                    .show(ctx, |ui| {
-                        Frame::popup(ui.style()).inner_margin(16).show(ui, |ui| {
-                            ui.strong(text);
-                        });
-                    });
-            } else {
-                self.toast = None
-            }
+        if !self.message.is_empty() {
+            self.alerts.add(std::mem::take(&mut self.message), true);
+        }
+        if self.outcome.is_none() && self.review.is_none() {
+            self.alerts.show(ctx);
         }
     }
 }
@@ -366,14 +368,6 @@ impl App {
             .frame(Frame::NONE.fill(bg).inner_margin(24))
             .show(ctx, |ui| {
                 ui.heading(RichText::new(NAV[self.page]).size(23.).strong());
-                if !self.message.is_empty() {
-                    ui.horizontal_wrapped(|ui| {
-                        if ui.small_button("×").clicked() {
-                            self.message.clear()
-                        }
-                        ui.label(&self.message);
-                    });
-                }
                 ui.separator();
                 ScrollArea::vertical()
                     .id_salt(self.page)
